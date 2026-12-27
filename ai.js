@@ -310,7 +310,7 @@
     // Allies of the attacked side are called in
     for (const o of G.empires) if (o.alive && o.id !== a && o.id !== b && treaty(G, o.id, b) === 'ally' && treaty(G, o.id, a) !== 'ally' && !atWar(G, o.id, a)) {
       if (o.id === G.human) E.ask(G, { kind: 'proposal', from: b, offer: { type: 'joinwar', target: a }, text: 'Our alliance is tested today. Will you stand with us?' });
-      else if (rnd(G) < .7) { E.setTreaty(G, o.id, a, 'war'); E.relate(G, o.id, a, -25); if (a === G.human) E.news(G, a, 'war', `The ${SPECIES[o.sp].name} honour their alliance and declare war on you.`); }
+      else if (rnd(G) < .7) { E.setTreaty(G, o.id, a, 'war'); E.relate(G, o.id, a, -25); if (a === G.human) E.news(G, a, 'war', `The ${SPECIES[o.sp].name} honour their alliance and declare war on you.`, null, 2); }
     }
   }
   function breakTreaty(G, a, b) { const t = treaty(G, a, b); E.setTreaty(G, a, b, t === 'ally' ? 'pact' : 'none'); E.relate(G, a, b, -20); }
