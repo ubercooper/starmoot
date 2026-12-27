@@ -118,7 +118,7 @@
     const mine = u => u.side === me;
     const groups = u => u.s.w.map((w, i) => i).filter(i => !off.has(i));
     function range(w) { const t = WEAPONS[w.id].type; return t === 'missile' ? 'any range' : t === 'bomb' ? 'next to the planet' : `range ${T.RANGE[t]}`; }
-    const status = u => (u.s.planet ? `${u.s.n} missile base${u.s.n === 1 ? '' : 's'}` : u.s.warden ? 'The Warden' : `${u.s.n} × ${esc(u.s.name)}`);
+    const status = u => (u.s.planet ? `${u.s.n} missile base${u.s.n === 1 ? '' : 's'}` : u.s.warden ? 'The Mootkeeper' : `${u.s.n} × ${esc(u.s.name)}`);
     function card() {
       const c = $('tcard');
       if (b.over) return;
@@ -146,7 +146,7 @@
         const u = v.u, aimed = turn && u.side !== me && T.alive(u) && groups(turn).some(i => !T.odds(b, turn, i, u).why);
         v.tag.className = 'ttag' + (u === turn ? ' now' : '') + (aimed ? ' hit' : '') + (u === target ? ' aim' : '');
         const hp = v.n > 0 ? 1 - (u.s.n === v.n ? u.s.dmg / u.s.hp : 0) : 0;
-        v.tag.innerHTML = `${u.s.warden ? 'Warden' : u.s.planet ? v.n + ' bases' : v.n}${u.evade && T.alive(u) ? ' <small>evading</small>' : ''}<i style="width:${Math.round(Math.max(0, hp) * 100)}%"></i>`; v.tag.hidden = v.n <= 0;
+        v.tag.innerHTML = `${u.s.warden ? 'Mootkeeper' : u.s.planet ? v.n + ' bases' : v.n}${u.evade && T.alive(u) ? ' <small>evading</small>' : ''}<i style="width:${Math.round(Math.max(0, hp) * 100)}%"></i>`; v.tag.hidden = v.n <= 0;
         v.tag.setAttribute('aria-label', `${mine(u) ? 'Your' : 'Enemy'} ${u.s.name}, ${v.n}, altitude ${LEVELS[u.z].toLowerCase()}`);
       }
       const act = b.unit && T.alive(b.unit) && !b.unit.s.planet ? view(b.unit) : null; mark.visible = !!act; if (act) mark.position.copy(act.g.position);
@@ -280,7 +280,7 @@
       hud(); await wait(.4);
       const won = b.over.winner === me, lost = s => b.units.filter(q => q.side === s && !q.s.planet).reduce((a, q) => a + q.s.n0 - q.s.n, 0), base = b.units.find(q => q.s.planet && !q.s.warden), gone = base ? base.s.n0 - base.s.n : 0;
       const ships = n => `${n} ship${n === 1 ? '' : 's'}`, bases = s => (base && base.side === s && gone ? ` and ${gone} missile base${gone === 1 ? '' : 's'}` : '');
-      cells.count = 0; $('tcard').innerHTML = `<h2>${b.over.left === me ? 'Your fleet withdrew' : won ? 'Victory' : 'Defeat'}</h2><p>You lost ${ships(lost(me))}${bases(me)}. They lost ${b.sides[1 - me].e < 0 ? (lost(1 - me) ? 'the Warden' : 'nothing') : ships(lost(1 - me)) + bases(1 - me)}${b.over.left === 1 - me ? ' and withdrew' : ''}.</p><div class="row"><button class="btn go grow" data-tfinish>Continue</button></div>`;
+      cells.count = 0; $('tcard').innerHTML = `<h2>${b.over.left === me ? 'Your fleet withdrew' : won ? 'Victory' : 'Defeat'}</h2><p>You lost ${ships(lost(me))}${bases(me)}. They lost ${b.sides[1 - me].e < 0 ? (lost(1 - me) ? 'the Mootkeeper' : 'nothing') : ships(lost(1 - me)) + bases(1 - me)}${b.over.left === 1 - me ? ' and withdrew' : ''}.</p><div class="row"><button class="btn go grow" data-tfinish>Continue</button></div>`;
       await new Promise(ok => { wake = ok; });
       return b.over;
     } finally {

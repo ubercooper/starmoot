@@ -185,7 +185,7 @@
         return;
       }
     }
-    // The Warden, once the fleet is large
+    // The Mootkeeper, once the fleet is large
     const cradle = G.stars.find(s => s.guarded);
     if (!foes.length && cradle && G.turn > 60 && total > 7500 && E.inRange(G, e, cradle)) { W.forEach(x => go(x, cradle.id)); return; }
     // Peace: gather at the border world
