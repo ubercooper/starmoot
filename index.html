@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Starmoot</title>
+<meta name="description" content="A turn-based space strategy game: settle worlds, research, negotiate and command fleets against computer empires. Free, in your browser, and playable offline.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f0c16">
+<meta property="og:title" content="Starmoot">
+<meta property="og:description" content="Lead one species from a single world to rule of the galaxy, by treaty or by force.">
+<meta property="og:image" content="https://ubercooper.github.io/starmoot/icons/icon-512.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Starmoot">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="start" class="start"><h1>Starmoot</h1><p>Loading the galaxy</p></main>
+<div id="game" class="game" hidden>
+  <header class="bar">
+    <button id="menuBtn" class="logo" aria-label="Menu">Starmoot</button>
+    <div id="stats" class="stats"></div>
+    <nav id="nav" class="nav" aria-label="Screens"></nav>
+  </header>
+  <div class="field">
+    <canvas id="map" aria-label="Galaxy map"></canvas>
+    <div id="hint" class="hint" hidden></div>
+    <div id="news" class="news"></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show the whole galaxy">Fit</button><button data-mute aria-label="Turn sound off"></button></div>
+    <button id="endTurn" class="end">End turn</button>
+    <aside id="panel" class="panel" hidden></aside>
+    <section id="screen" class="screen" hidden></section>
+  </div>
+</div>
+<div id="tac" class="tac" hidden></div>
+<div id="ending" class="ending" hidden></div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="ai.js"></script>
+<script src="tactics.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script src="ending.js"></script>
+<script src="tactical.js"></script>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

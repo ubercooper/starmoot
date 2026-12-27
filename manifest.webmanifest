@@ -1,0 +1,17 @@
+{
+  "id": "/starmoot/",
+  "name": "Starmoot",
+  "short_name": "Starmoot",
+  "description": "Lead one species from a single world to rule of the galaxy, by treaty or by force.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f0c16",
+  "theme_color": "#0f0c16",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
