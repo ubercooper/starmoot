@@ -16,7 +16,7 @@ const FILES = {
   'ending.js': 'b37d7980d3f49c40',
   'tactical.js': '07f96a20062143dc',
   'app.js': '30623dc12b898398',
-  'ui.js': 'fb52e3862c000aa4',
+  'ui.js': '784c0ecb418b6cf5',
   'three.min.js': '9274bbcec8d96168',
   'music.mp3': '27aae87467df219b',
   'manifest.webmanifest': '5b35ce15c4f7391f',
