@@ -615,20 +615,20 @@
       G.news[G.news.length - 1].battle = G.battles[G.battles.length - 1].id;
     }
   }
-  // The guardian of the Cradle
+  // The guardian of Starmoot
   function* wardenFight(G, star, owner) {
     const A = sideOf(G, owner, star);
     const e = G.empires[owner];
     if (!A.stacks.some(s => s.armed)) {
       e.explored[star.id] = 1;
       retreat(G, A.fleet, star);
-      news(G, owner, 'battle', `The Warden drove your unarmed ships away from ${star.name}. Whatever it guards must be worth having.`, star.id);
+      news(G, owner, 'battle', `The Mootkeeper drove your unarmed ships away from ${star.name}. Whatever it guards must be worth having.`, star.id);
       return;
     }
     const k = 1 + G.turn / 120;
-    const W = { e: -1, stacks: [{ name: 'The Warden', warden: true, hull: 3, n: 1, n0: 1, hp: 2600, dmg: star.wardenDmg || 0, att: 5, def: 1, mdef: 3, shield: 3, init: 9, speed: 3, repair: true, armed: true,
+    const W = { e: -1, stacks: [{ name: 'The Mootkeeper', warden: true, hull: 3, n: 1, n0: 1, hp: 2600, dmg: star.wardenDmg || 0, att: 5, def: 1, mdef: 3, shield: 3, init: 9, speed: 3, repair: true, armed: true,
       w: [{ id: 'graviton', n: Math.round(14 * k), ammo: 99 }, { id: 'stinger', n: Math.round(12 * k), ammo: 6 }] }], retreats: false, planet: true };
-    const before = [brief(A), [{ name: 'The Warden', warden: true, hull: 3, n: 1, hp: 2600 }]];
+    const before = [brief(A), [{ name: 'The Mootkeeper', warden: true, hull: 3, n: 1, hp: 2600 }]];
     const r = !G.sim && owner === G.human ? yield { star, A, B: W } : fight(G, A, W);
     const lost = applyLosses(G, A);
     e.explored[star.id] = 1;
@@ -636,11 +636,11 @@
       star.guarded = false; e.stats.kills++;
       const gifts = shuffle(G, Object.keys(TECH).filter(id => TECH[id].t >= 5 && TECH[id].t <= 6 && !e.known[id])).slice(0, 2);
       gifts.forEach(id => learn(G, e, id));
-      G.empires.forEach(o => news(G, o.id, 'event', o.id === owner ? `The Warden is destroyed! In its wreck you found ${gifts.map(g => TECH[g].name).join(' and ') || 'ancient records'}. ${star.name} is free to settle.` : `The ${SPECIES[e.sp].name} destroyed the Warden. ${star.name} is free to settle.`, star.id));
+      G.empires.forEach(o => news(G, o.id, 'event', o.id === owner ? `The Mootkeeper is destroyed! In its wreck you found ${gifts.map(g => TECH[g].name).join(' and ') || 'ancient records'}. ${star.name} is free to settle.` : `The ${SPECIES[e.sp].name} destroyed the Mootkeeper. ${star.name} is free to settle.`, star.id));
     } else {
       star.wardenDmg = 0;
       if (A.fleet) retreat(G, A.fleet, star);
-      news(G, owner, 'battle', `The Warden at ${star.name} destroyed ${lost} of your ships.`, star.id);
+      news(G, owner, 'battle', `The Mootkeeper at ${star.name} destroyed ${lost} of your ships.`, star.id);
     }
     if (owner === G.human) { G.battles.push({ id: G.nextId++, star: star.id, e: [owner, -1], before, log: r.log, winner: r.winner, left: r.left, lost: [lost, r.winner === 0 ? 1 : 0], basesLost: 0, tac: !!r.tac, biome: 'terran' }); G.news[G.news.length - 1].battle = G.battles[G.battles.length - 1].id; }
   }
@@ -950,10 +950,10 @@
       for (let i = 0; i < count; i++) for (let j = i + 1; j < count; j++) m = Math.min(m, dist(c[i], c[j]));
       if (m > bs) { bs = m; best = c; }
     }
-    // The Cradle sits near the middle
+    // Starmoot sits near the middle
     const mid = { x: size.w / 2, y: size.h / 2 };
     const cradle = G.stars.filter(s => !best.includes(s)).sort((a, b) => dist(a, mid) - dist(b, mid)).find(s => best.every(h => dist(h, s) > 3.2)) || null;
-    if (cradle) Object.assign(cradle, { name: 'The Cradle', biome: 'terran', size: 130, min: 'ultra', artifact: true, relic: false, guarded: true, cradle: true, color: '#fff3b8' });
+    if (cradle) Object.assign(cradle, { name: 'Starmoot', biome: 'terran', size: 130, min: 'ultra', artifact: true, relic: false, guarded: true, cradle: true, color: '#fff3b8' });
     best = shuffle(G, best);
     const others = shuffle(G, Object.keys(SPECIES).filter(s => s !== o.species));
     const pers = shuffle(G, Object.keys(D.PERSONALITIES)), objs = Object.keys(D.OBJECTIVES);
