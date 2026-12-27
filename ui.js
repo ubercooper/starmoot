@@ -185,6 +185,7 @@
     Object.assign(U, { sel: me().home, fleet: null, mode: null, screen: null, talk: null });
     hideEnding(); $('start').hidden = true; $('game').hidden = false; bg = null;
     if (!G.stars[U.sel]) U.sel = 0;
+    if (!G.over) govern();
     size(); refresh(); fit();
     const hs = G.stars[me().home]; if (U.cam.z < 34) { U.cam = { x: hs.x, y: hs.y, z: 40 }; hold(); }
     if (G.over) gameOver(); else queue = G.pending.slice(), next();
@@ -347,7 +348,9 @@
 
   // ---------- Frame ----------
   const NAV = [['colonies', 'Colonies'], ['research', 'Research'], ['ships', 'Ships'], ['diplomacy', 'Diplomacy']];
-  function changed() { save(); refresh(); }
+  // Set the ratios the coming turn will use, so taxes, orders and moved sliders never show a stale split
+  function govern() { const up = E.upkeep(G, me()); for (const s of G.stars) if (s.owner === G.human) E.governor(G, s, up); }
+  function changed() { if (!G.over) govern(); save(); refresh(); }
   function refresh() {
     const act = document.activeElement, keep = act && act.id && act.closest('#panel,#screen') ? act.id : null;
     const e = me(), up = E.upkeep(G, e);
@@ -431,7 +434,7 @@
       !d ? (q.ship > .5 ? 'No design chosen, goes to the treasury' : 'Shipyard idle') : q.ship < .5 ? `${esc(d.name)} waits${s.auto && s.focus !== 'ships' ? ' for more factories' : ''}` : q.ship / d.s.cost >= 1.5 ? `${(q.ship / d.s.cost).toFixed(1)} × ${esc(d.name)} a turn` : `${esc(d.name)} in ${plural(Math.max(1, turns), 'turn')}`,
       q.def < .5 ? 'None' : s.shield < f.pshield ? 'Raising the planetary shield' : q.def >= E.BASE_COST ? `${(q.def / E.BASE_COST).toFixed(1)} missile bases a turn` : `Missile base in ${plural(Math.ceil((E.BASE_COST - (s.basePaid || 0)) / q.def), 'turn')}`,
       q.ind < .5 ? 'None' : left < 1 ? 'Factories full, goes to the treasury' : `+${Math.min(left, q.facs).toFixed(1)} factories a turn`,
-      !q.cleanOk ? '<span class="warn">Pollution is building up</span>' : q.ecoExtra > .6 ? ((s.terra || 0) < f.terra ? 'Clean, and terraforming' : s.pop < cap - .5 ? `Clean, +${(q.ecoExtra / f.clone).toFixed(1)}M settlers` : 'Clean, rest goes to the treasury') : 'Clean',
+      !q.cleanOk ? '<span class="warn">Pollution is building up</span>' : q.ecoExtra > .6 ? ((s.terra || 0) < f.terra ? 'Clean, and terraforming' : s.pop < cap - .5 && q.ecoExtra / f.clone >= .05 ? `Clean, +${(q.ecoExtra / f.clone).toFixed(1)}M settlers` : s.auto ? 'Clean' : 'Clean, rest goes to the treasury') : 'Clean',
       `${n0(q.rp)} research`];
   }
   // Colony controls, shared by the side panel (p) and the Colonies screen (c)

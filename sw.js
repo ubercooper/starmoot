@@ -4,11 +4,11 @@
 // STAMP
 const FILES = {
   'index.html': '31ab1eeaa2a2d03f',
-  'style.css': '789854050705464c',
+  'style.css': '9f546002ec4e8d7c',
   'fonts/fonts.css': 'e62ed968cf546c14',
   'fonts/schibsted-grotesk.woff2': '3d16eed58406f52a',
   'data.js': '1ccc67aea53f36e7',
-  'engine.js': '9cde278a945ae1e5',
+  'engine.js': '5cbe434bad469a42',
   'ai.js': 'c3347f7027fe0d04',
   'tactics.js': '194e4e51a20593db',
   'art.js': '08762a068c1bc452',
@@ -16,7 +16,7 @@ const FILES = {
   'ending.js': 'b37d7980d3f49c40',
   'tactical.js': '07f96a20062143dc',
   'app.js': '30623dc12b898398',
-  'ui.js': 'a597c1887277b768',
+  'ui.js': 'fb52e3862c000aa4',
   'three.min.js': '9274bbcec8d96168',
   'music.mp3': '27aae87467df219b',
   'manifest.webmanifest': '5b35ce15c4f7391f',
