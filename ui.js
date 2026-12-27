@@ -20,12 +20,14 @@
   // ---------- Saving: this browser at once, and the player's private cloud copy ----------
   // The game was first called Heliarch. This key and the mark below keep that name so that older saves still load.
   const KEY = 'heliarch.save.v1';
+  // The tutorial's practice game (G.tut) has a place of its own and never replaces the player's game
+  const PRACTICE = 'starmoot.tutorial.v1';
   let cloud = null, saveT = 0, cloudBusy = false, cloudNext = null, cloudSave = null, saveFailed = false;
   function pack() { return JSON.stringify({ at: Date.now(), G: { ...G, battles: [] } }); }
   function save(now) {
     clearTimeout(saveT);
     if (U.busy) return; // mid-turn, during a battle: the save from the start of the turn stands
-    const run = () => { if (!G || U.busy) return; const s = pack(); try { localStorage.setItem(KEY, s); saveFailed = false; } catch (e) { if (!cloud && !saveFailed) { saveFailed = true; toast('This browser could not save the game. Use Save to a file in the menu.'); } } if (now) toCloud(s); };
+    const run = () => { if (!G || U.busy) return; const s = pack(); try { localStorage.setItem(G.tut ? PRACTICE : KEY, s); saveFailed = false; } catch (e) { if (!cloud && !saveFailed) { saveFailed = true; toast('This browser could not save the game. Use Save to a file in the menu.'); } } if (now && !G.tut) toCloud(s); };
     if (now) run(); else saveT = setTimeout(run, 500);
   }
   // Cloud documents are limited to 256 KB, so long games on large maps are compressed
@@ -100,7 +102,8 @@
       ${had ? '<p>This replaces the game you have now. To keep that one, save it to a file first.</p>' : ''}<div class="row"><button class="btn go" data-loadit>Load this game</button><button class="btn" data-close>Cancel</button></div>`);
     $('modal').onload_ = () => { onClose = null; closeDialog(); load(o.G); save(true); };
   }
-  const bestSave = () => { const l = localSave(); return cloudSave && (!l || cloudSave.at > l.at) ? cloudSave : l; };
+  let parked = null; // the game the player left to open the tutorial, in case this browser cannot store it
+  const bestSave = () => { if (parked) return { at: parked.at, G: parked.G }; const l = localSave(); return cloudSave && (!l || cloudSave.at > l.at) ? cloudSave : l; };
   async function openCloud() {
     try { if (window.claude && claude.use) claude.use('downloads').then(d => { files = d; }, () => { }); } catch (e) { }
     try {
@@ -129,7 +132,8 @@
     el.innerHTML = `<canvas id="sky"></canvas><div class="in">
       <div><h1>Starmoot</h1><p class="lead">Lead one species from a single world to rule of the galaxy, by treaty or by force.</p>
         ${sv ? `<p style="margin-top:18px"><button class="btn" id="cont">Continue as the ${esc(SPECIES[sv.G.empires[0].sp].name)}, turn ${sv.G.turn | 0}</button></p>` : ''}
-        <p style="margin-top:${sv ? 8 : 18}px"><button class="btn" id="loadf">Load a save</button> <button class="btn" data-mute></button>${H.app && H.app.canInstall() ? ' <button class="btn" id="install">Install</button>' : ''}</p>
+        <p style="margin-top:${sv ? 8 : 18}px"><button class="btn" id="tutor">${practice() ? 'Continue the tutorial' : 'New here? Play the tutorial'}</button></p>
+        <p style="margin-top:8px"><button class="btn" id="loadf">Load a save</button> <button class="btn" data-mute></button>${H.app && H.app.canInstall() ? ' <button class="btn" id="install">Install</button>' : ''}</p>
         <div class="opts"><div><label id="l0">Galaxy: ${D.GALAXIES[pick.size].stars} stars</label><div class="seg" role="group" aria-labelledby="l0">${Object.keys(D.GALAXIES).map(k => `<button data-size="${k}" aria-pressed="${pick.size === k}">${D.GALAXIES[k].name}</button>`).join('')}</div></div>
         <div><label id="l1">Rival empires</label><div class="seg" role="group" aria-labelledby="l1">${D.GALAXIES[pick.size].rivals.map(n => `<button data-riv="${n}" aria-pressed="${pick.rivals === n}">${n}</button>`).join('')}</div></div>
         <div><label id="l2">Difficulty: ${DIFFICULTY[pick.diff].desc.toLowerCase()}</label><div class="seg" role="group" aria-labelledby="l2">${Object.keys(DIFFICULTY).map(k => `<button data-diff="${k}" aria-pressed="${pick.diff === k}">${DIFFICULTY[k].name}</button>`).join('')}</div></div>
@@ -144,6 +148,7 @@
       const b = ev.target.closest('button'); if (!b || 'mute' in b.dataset) return;
       if (b.dataset.sp) pick.sp = b.dataset.sp; else if (b.dataset.size) { pick.size = b.dataset.size; pick.rivals = D.GALAXIES[pick.size].usual; } else if (b.dataset.riv) pick.rivals = +b.dataset.riv; else if (b.dataset.diff) pick.diff = b.dataset.diff;
       else if (b.id === 'loadf') { loadDialog(); return; }
+      else if (b.id === 'tutor') { openTutorial(); return; }
       else if (b.id === 'install') { H.app.install(dialog); return; }
       else if (b.id === 'cont') { load(bestSave().G); return; }
       else if (b.id === 'begin') { if (bestSave() && !bestSave().G.over && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Replace your saved game?'; return; } begin(); return; }
@@ -170,19 +175,25 @@
     const sh = g.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, '#0f0c1688'); sh.addColorStop(.5, '#0f0c16aa'); sh.addColorStop(1, '#0f0c16cc'); g.fillStyle = sh; g.fillRect(0, 0, w, h);
   }
   function begin() {
-    const g = E.newGame({ seed: Math.floor(Math.random() * 2 ** 31), species: pick.sp, rivals: pick.rivals, difficulty: pick.diff, size: pick.size });
+    load(fresh({ seed: Math.floor(Math.random() * 2 ** 31), species: pick.sp, rivals: pick.rivals, difficulty: pick.diff, size: pick.size })); save(true); help(true);
+  }
+  // A new game with its first research and home world already set up
+  function fresh(opts) {
+    const g = E.newGame(opts);
     G = g; const e = me();
     G.pending = [];
     FIELD_IDS.forEach(f => { e.res[f].tech = AI.pickTech(G, e, f); });
     const home = G.stars[e.home]; home.build = 1; home.focus = 'balanced'; home.quota = 0; E.governor(G, home);
-    load(g); save(true); help(true);
+    return g;
   }
   function load(g) {
+    if (!g.tut) parked = null;
+    ringed = null; seenAt = '';
     G = g; G.battles = G.battles || [];
     // Games from before 27 December 2026 used other names for the guarded world and its guardian
     for (const x of G.stars) if (x.cradle && x.name === 'The Cradle') x.name = 'Starmoot';
     for (const n of [...(G.news || []), ...(G.log || [])]) if (typeof n.text === 'string') n.text = n.text.replace(/\bWarden\b/g, 'Mootkeeper').replace(/The Cradle/g, 'Starmoot');
-    Object.assign(U, { sel: me().home, fleet: null, mode: null, screen: null, talk: null });
+    Object.assign(U, { sel: me().home, fleet: null, mode: null, screen: null, talk: null, draft: null });
     hideEnding(); $('start').hidden = true; $('game').hidden = false; bg = null;
     if (!G.stars[U.sel]) U.sel = 0;
     size(); refresh(); fit();
@@ -197,7 +208,71 @@
       <p><b>Talk.</b> Trade first, then treaties. Relations drift with what you do, and betrayal is remembered.</p>
       <p><b>Fight.</b> Before a battle you can take command on a 3D grid with three altitudes. Use asteroids for cover, and strike from behind, where shields count half. Or let it play out automatically.</p>
       <p><b>Win.</b> Conquer everyone, or win two thirds of the vote in the galactic council, which meets every 25 turns once most stars are settled.</p>
-      <div class="row"><button class="btn go" data-close>${first ? 'Take command' : 'Close'}</button></div>`);
+      <div class="row"><button class="btn go" data-close>${first ? 'Take command' : 'Close'}</button>${G.tut ? '' : '<button class="btn" data-tut="open">Play the tutorial</button>'}</div>`);
+  }
+
+  // ---------- Tutorial: a practice game with a coach above the map ----------
+  const TUT = H.tutorial;
+  let ringed = null, seenAt = ''; // the star the coach points at, and what it last scrolled to
+  const practice = () => { try { const o = readSave(localStorage.getItem(PRACTICE)); return o && o.G.tut && !o.G.over ? o.G : null; } catch (e) { return null; } };
+  function openTutorial() {
+    const old = practice(); if (!old) return startTutorial();
+    dialog(`<h2>Continue the tutorial?</h2><p>You stopped at step ${Math.min(old.tut.i + 1, TUT.STEPS.length)} of ${TUT.STEPS.length}.</p><div class="row"><button class="btn go" data-tut="resume">Continue</button><button class="btn" data-tut="restart">Start over</button><button class="btn" data-close>Cancel</button></div>`);
+  }
+  // Keeps the player's own game before the practice game takes the screen
+  function park() { if (G && !G.tut) { save(true); parked = { at: Date.now(), G }; } }
+  function startTutorial() { park(); const g = fresh(TUT.GAME); TUT.setup(g); load(g); save(true); }
+  function dropPractice() { try { localStorage.removeItem(PRACTICE); } catch (e) { } }
+  function step(to) {
+    const t = G.tut; t.i = to; seenAt = '';
+    if (to >= TUT.STEPS.length) { save(); coach(); return finishTutorial(); }
+    const s = TUT.STEPS[to]; t.was = !!(s.done && s.done(G, U)); // already done: let the player read it and move on
+    if (s.enter && !(t.in || (t.in = {}))[to]) { t.in[to] = 1; s.enter(G, U); t.was = false; queue = G.pending.slice(); save(); return next(); }
+    changed();
+  }
+  function coach() {
+    const el = $('coach'), t = G.tut, s = t && TUT.STEPS[t.i], tall = el.offsetHeight;
+    document.querySelectorAll('.coached').forEach(x => x.classList.remove('coached'));
+    ringed = null; el.hidden = !s;
+    if (s) {
+      if (s.done && !t.was && $('modal').hidden && !U.busy && s.done(G, U)) return step(t.i + 1);
+      const v = s.view(G, U), act = v.next || t.was, html = `<div class="ctext"><p class="small">Step ${t.i + 1} of ${TUT.STEPS.length}</p><h3>${esc(s.title)}</h3><p>${esc(v.text)}</p></div>
+        <div class="cbtns">${t.i ? '<button class="btn" data-coach="back">Back</button>' : ''}<button class="btn ${act ? 'go' : ''}" data-coach="next">${act ? (typeof v.next === 'string' ? v.next : 'Next') : 'Skip'}</button><button class="btn" data-coach="leave">Leave</button></div>`;
+      if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+      ringed = v.star ?? null;
+      const at = v.at && document.querySelector(v.at); if (at) at.classList.add('coached');
+      // Bring what the coach points at into view, once, so that it never fights the player's own scrolling
+      const key = t.i + '|' + (v.at || '') + '|' + (v.star ?? '') + '|' + !!at + '|' + $('panel').hidden;
+      if (key !== seenAt) { seenAt = key; if (at && at.closest('#panel,#screen')) at.scrollIntoView({ block: 'center' }); if (ringed != null && !U.screen) frame(G.stars[ringed], G.stars[me().home]); }
+    }
+    if (el.offsetHeight !== tall) { size(); if (!U.screen) hold(); draw(); }
+  }
+  // Move the map just enough to show both stars
+  function frame(a, b) {
+    size(); const [w, h] = free(), z = Math.min(U.cam.z, (w - 110) / Math.max(.1, Math.abs(a.x - b.x)), (h - 170) / Math.max(.1, Math.abs(a.y - b.y)));
+    U.cam = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 20 / z, z: Math.max(minZ, z) }; draw();
+  }
+  function coachClick(ev) {
+    const b = ev.target.closest('[data-coach]'); if (!b || U.busy || !$('modal').hidden) return; const i = G.tut.i;
+    if (b.dataset.coach === 'next') step(i + 1); else if (b.dataset.coach === 'back') step(i - 1);
+    else dialog(`<h2>Leave the tutorial?</h2><p>Your place is kept, so you can continue later.</p><div class="row"><button class="btn go" data-close>Keep playing</button>${bestSave() ? '<button class="btn" data-tut="mine">Back to your game</button>' : ''}<button class="btn" data-tut="start">Leave for the start screen</button></div>`);
+  }
+  function finishTutorial() {
+    const sv = bestSave(), live = sv && !sv.G.over;
+    dialog(`<h2>You know the basics</h2><p>Everything else follows the same pattern: choose something on the map or in a screen, give an order, end the turn. How to play, in the menu, has a short reminder.</p>
+      <div class="row">${live ? '<button class="btn go" data-tut="mine">Back to your game</button>' : ''}<button class="btn ${live ? '' : 'go'}" data-tut="new">Start a new game</button><button class="btn" data-tut="keep">Keep playing this one</button></div>`);
+  }
+  function tutorial(what, b) {
+    const shut = () => { onClose = null; closeDialog(); };
+    if (what === 'open') { shut(); return openTutorial(); }
+    if (what === 'resume') { const g = practice(); shut(); park(); load(g); if (g.tut.i >= TUT.STEPS.length) finishTutorial(); return; }
+    if (what === 'restart') { shut(); return startTutorial(); }
+    if (what === 'keep') {
+      const sv = bestSave(); if (sv && !sv.G.over && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Replace your saved game?'; return; }
+      shut(); delete G.tut; parked = null; dropPractice(); save(true); return refresh();
+    }
+    if (G.tut.i >= TUT.STEPS.length) dropPractice(); else save(true);
+    const sv = bestSave(); shut(); if (what === 'mine' && sv) load(sv.G); else startScreen();
   }
 
   // ---------- Map ----------
@@ -248,6 +323,7 @@
     for (const s of G.stars) {
       const x = sx(s.x), y = sy(s.y), known = e.explored[s.id], own = s.owner >= 0 && (s.owner === e.id || e.contact[s.owner]) ? G.empires[s.owner] : null;
       g.globalAlpha = reach(s) ? 1 : .28;
+      if (ringed === s.id) { g.globalAlpha = 1; g.strokeStyle = '#ffcf5a'; g.lineWidth = 4; g.beginPath(); g.arc(x, y, 34 * S, 0, 7); g.stroke(); g.globalAlpha = reach(s) ? 1 : .28; }
       if (U.sel === s.id && U.fleet == null) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 25 * S, 0, 7); g.stroke(); }
       const gl = glow(s.color), r = 58 * S * (s.cradle ? 1.4 : 1); g.drawImage(gl, x - r / 2, y - r / 2, r, r);
       if (known) { const p = A.planet(s.biome, s.look, 56, 0), q = 25 * S; g.drawImage(p, x + 5 * S, y - 1 * S, q, q); }
@@ -257,7 +333,7 @@
       labels.push({ s, x, y: y + 37 * Math.max(S, .55), own, known, a: g.globalAlpha }); g.globalAlpha = 1;
     }
     // Names: the most important first, skipping any that would overlap
-    const boxes = [], rank = l => (l.s.id === U.sel ? 0 : l.s.owner === e.id ? 1 : l.s.cradle ? 2 : l.own ? 3 : l.known ? 4 : 5);
+    const boxes = [], rank = l => (l.s.id === U.sel || l.s.id === ringed ? 0 : l.s.owner === e.id ? 1 : l.s.cradle ? 2 : l.own ? 3 : l.known ? 4 : 5);
     for (const l of labels.sort((a, b) => rank(a) - rank(b))) {
       const { s, x, y, own, known } = l, lab = nm(s), bw = g.measureText(lab).width / 2 + 3;
       if (boxes.some(b => Math.abs(b.y - y) < 15 && Math.abs(b.x - x) < b.w + bw)) continue;
@@ -355,7 +431,7 @@
     $('stats').innerHTML = `<div><span>Turn</span><b>${G.turn}</b></div><div><span>Treasury</span><b>${n0(e.treasury)} ${Math.abs(inc) >= .5 ? `<span class="${inc < 0 ? 'warn' : 'good'}">${inc < 0 ? '−' : '+'}${n0(Math.abs(inc))}</span>` : ''}</b></div>
       <div class="opt2"><span>Output</span><b>${n0(up.total)}</b></div><div class="opt2"><span>Upkeep</span><b>${Math.round(up.rate * 100)}%</b></div><div class="opt2"><span>Population</span><b>${n0(E.popOf(G, e.id))}M</b></div>`;
     $('nav').innerHTML = [['map', 'Galaxy'], ...NAV].map(([k, t]) => `<button data-nav="${k}" aria-pressed="${(U.screen || 'map') === k}">${t}</button>`).join('');
-    panel(); screen(); newsList(); hint(); draw(); $('endTurn').textContent = G.over ? 'See the ending' : 'End turn';
+    panel(); screen(); newsList(); hint(); draw(); $('endTurn').textContent = G.over ? 'See the ending' : 'End turn'; coach();
     if (keep && $(keep) && document.activeElement !== $(keep)) $(keep).focus({ preventScroll: true });
   }
   function income(up) { const e = me(); let t = up.total * e.tax / 100 * .6; for (const o of G.empires) if (o !== e && o.alive && e.contact[o.id]) t += E.tradeIncome(G, e, o.id); return t; }
@@ -663,8 +739,8 @@
     const o = G.opts, sw = (k, t, d) => `<button class="opt" data-opt="${k}"><b>${t}: ${o[k] ? 'on' : 'off'}</b><span class="small soft">${d}</span></button>`;
     const v = SND.get(), vol = (k, t) => `<label class="vol"><span>${t}</span><input type="range" min="0" max="100" step="5" value="${Math.round(v[k] * 100)}" data-vol="${k}" style="--c:var(--hot);--p:${v[k] * 100}%"></label>`;
     dialog(`<h2>Menu</h2><div class="card" style="background:var(--wash)"><div class="row"><h3 class="grow">Sound</h3><button class="btn" style="background:#fff" data-mute></button></div>${vol('music', 'Music')}${vol('fx', 'Effects')}</div>${sw('retreat', 'Retreat when losing', 'Your fleets withdraw from a hopeless battle.')}${sw('autoBattle', 'Fight battles automatically', 'When off, you choose before each battle: take command, automatic or retreat.')}${sw('skip', 'Skip battle replays', 'Battles still appear in the news, where you can watch them.')}${sw('autoTech', 'Choose research for me', 'New projects start without asking.')}
-      <p class="small soft">${cloud ? 'The game saves every turn, in this browser and in your private copy online.' : 'The game saves every turn in this browser.'} Save to a file to keep a copy on your device or move the game to another one.</p>
-      <div class="row"><button class="btn" data-savefile>Save to a file</button><button class="btn" data-loadfile>Load a save</button></div><div class="row"><button class="btn go" data-close>Back to the game</button><button class="btn" data-help>How to play</button><button class="btn bad" data-new>Leave for the start screen</button></div>`);
+      <p class="small soft">${G.tut ? 'This is the practice game. It is kept apart from the game you have saved.' : cloud ? 'The game saves every turn, in this browser and in your private copy online.' : 'The game saves every turn in this browser.'}${G.tut ? '' : ' Save to a file to keep a copy on your device or move the game to another one.'}</p>
+      ${G.tut ? '' : '<div class="row"><button class="btn" data-savefile>Save to a file</button><button class="btn" data-loadfile>Load a save</button><button class="btn" data-tut="open">Tutorial</button></div>'}<div class="row"><button class="btn go" data-close>Back to the game</button><button class="btn" data-help>How to play</button><button class="btn bad" data-new>Leave for the start screen</button></div>`);
   }
 
   // ---------- Battle replay ----------
@@ -755,7 +831,7 @@
   // ---------- Events ----------
   function bind() {
     bindMap();
-    $('endTurn').onclick = endTurn; $('menuBtn').onclick = menu;
+    $('endTurn').onclick = endTurn; $('menuBtn').onclick = menu; $('coach').onclick = coachClick;
     $('nav').onclick = e => { const b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav); };
     $('hint').onclick = e => { if (e.target.closest('[data-cancel]')) { U.mode = null; U.fleet = null; refresh(); } };
     $('news').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const n = G.news[+b.dataset.n], w = n.battle && G.battles.find(x => x.id === n.battle && !x.tac); if (w) watch(w); else if (n.star != null) { U.sel = n.star; U.fleet = null; U.mode = null; refresh(); } else if (n.kind === 'science') go('research'); else if (n.kind === 'diplo') go('diplomacy'); };
@@ -861,6 +937,7 @@
   function modalClick(ev) {
     const b = ev.target.closest('button'), m = $('modal'); if (!b) return; const d = b.dataset;
     if ('close' in d) return closeDialog();
+    if (d.tut) return tutorial(d.tut, b);
     if (d.tek) return m.ontek(d.tek);
     if (d.fight) return m.onfight(d.fight);
     if (d.ans) return m.onanswer(d.ans === '1');
@@ -883,8 +960,8 @@
   }
   // The choice to install can arrive after the start screen is drawn
   if (H.app) H.app.onchange = () => { if (!G && $('modal').hidden) startScreen(); };
-  H.ui = { zip, unzip, U, state: () => G, load, endTurn, at: id => [sx(G.stars[id].x), sy(G.stars[id].y)] };
+  H.ui = { zip, unzip, U, ringed: () => ringed, state: () => G, load, endTurn, at: id => [sx(G.stars[id].x), sy(G.stars[id].y)] };
   const hot = window.claude && window.claude.hot;
-  if (hot && hot.snapshot) hot.snapshot(() => { save(); return { playing: !!G }; });
+  if (hot && hot.snapshot) hot.snapshot(() => { save(); return { playing: !!G && !G.tut }; });
   if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
 })(globalThis.H);
