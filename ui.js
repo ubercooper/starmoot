@@ -9,7 +9,7 @@
   const SND = H.sound, fx = n => SND.fx(n);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let G = null;
-  const U = { sel: null, fleet: null, count: null, mode: null, screen: null, talk: null, said: '', cam: { x: 11, y: 7, z: 40 }, draft: null, troops: 0, newsOpen: true };
+  const U = { sel: null, fleet: null, count: null, mode: null, screen: null, talk: null, said: '', cam: { x: 11, y: 7, z: 40 }, draft: null, troops: 0, newsOpen: true, threats: [], report: null };
   const me = () => G.empires[G.human];
   // A rival's home star keeps its survey name until you have been there or met them
   const nm = s => (s.alias && !me().explored[s.id] && !me().contact[s.home] ? s.alias : s.name);
@@ -182,7 +182,7 @@
     // Games from before 27 December 2026 used other names for the guarded world and its guardian
     for (const x of G.stars) if (x.cradle && x.name === 'The Cradle') x.name = 'Starmoot';
     for (const n of [...(G.news || []), ...(G.log || [])]) if (typeof n.text === 'string') n.text = n.text.replace(/\bWarden\b/g, 'Mootkeeper').replace(/The Cradle/g, 'Starmoot');
-    Object.assign(U, { sel: me().home, fleet: null, mode: null, screen: null, talk: null });
+    Object.assign(U, { sel: me().home, fleet: null, mode: null, screen: null, talk: null, report: null });
     hideEnding(); $('start').hidden = true; $('game').hidden = false; bg = null;
     if (!G.stars[U.sel]) U.sel = 0;
     size(); refresh(); fit();
@@ -256,6 +256,12 @@
       g.textAlign = 'center'; g.font = `600 ${Math.round(14 * Math.max(.92, Math.min(1.1, S)))}px "Schibsted Grotesk",system-ui`;
       labels.push({ s, x, y: y + 37 * Math.max(S, .55), own, known, a: g.globalAlpha }); g.globalAlpha = 1;
     }
+    // Enemies on their way, and the worlds they are heading for
+    for (const t of U.threats) {
+      const s = G.stars[t.star], x = sx(s.x), y = sy(s.y); g.strokeStyle = '#ff5a40'; g.lineWidth = 2.5;
+      g.setLineDash([9, 6]); for (const q of t.parts) if (q.eta) { g.beginPath(); g.moveTo(sx(q.x), sy(q.y)); g.lineTo(x, y); g.stroke(); } g.setLineDash([]);
+      g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, 31 * S, 0, 7); g.stroke();
+    }
     // Names: the most important first, skipping any that would overlap
     const boxes = [], rank = l => (l.s.id === U.sel ? 0 : l.s.owner === e.id ? 1 : l.s.cradle ? 2 : l.own ? 3 : l.known ? 4 : 5);
     for (const l of labels.sort((a, b) => rank(a) - rank(b))) {
@@ -284,8 +290,9 @@
       hits.push({ x, y, r: 17 * S, f });
     }
     for (const t of G.troops) { if (t.owner !== e.id && !seen(t)) continue; const o = G.empires[t.owner], x = sx(t.x), y = sy(t.y); g.fillStyle = o.color; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); tag(g, t.n + 'M', x, y - 17); }
+    for (const t of U.threats) { const s = G.stars[t.star]; tag(g, t.siege ? 'Under attack' : `${t.ships ? 'Attack' : 'Invasion'} in ${plural(t.eta, 'turn')}`, sx(s.x), sy(s.y) + 37 * Math.max(S, .55) + 17, '#d92f17', '#fff'); }
   }
-  function tag(g, t, x, y) { g.font = '700 13px "Schibsted Grotesk",system-ui'; const w = g.measureText(t).width + 14; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x - w / 2, y - 11, w, 22, 7); g.fill(); g.fillStyle = '#1d1826'; g.textAlign = 'center'; g.fillText(t, x, y + 4.5); }
+  function tag(g, t, x, y, back, ink) { g.font = '700 13px "Schibsted Grotesk",system-ui'; const w = g.measureText(t).width + 14; g.fillStyle = back || '#fff'; g.beginPath(); g.roundRect(x - w / 2, y - 11, w, 22, 7); g.fill(); g.fillStyle = ink || '#1d1826'; g.textAlign = 'center'; g.fillText(t, x, y + 4.5); }
   let hits = [];
   function starNear(x, y, r) { let b = null, bd = r || 32; for (const s of G.stars) { const d = Math.hypot(sx(s.x) - x, sy(s.y) + 4 - y); if (d < bd) { bd = d; b = s; } } return b; }
   function bindMap() {
@@ -351,18 +358,58 @@
   function refresh() {
     const act = document.activeElement, keep = act && act.id && act.closest('#panel,#screen') ? act.id : null;
     const e = me(), up = E.upkeep(G, e);
-    const inc = income(up);
+    const inc = income(up); U.threats = G.over ? [] : E.threats(G);
     $('stats').innerHTML = `<div><span>Turn</span><b>${G.turn}</b></div><div><span>Treasury</span><b>${n0(e.treasury)} ${Math.abs(inc) >= .5 ? `<span class="${inc < 0 ? 'warn' : 'good'}">${inc < 0 ? '−' : '+'}${n0(Math.abs(inc))}</span>` : ''}</b></div>
       <div class="opt2"><span>Output</span><b>${n0(up.total)}</b></div><div class="opt2"><span>Upkeep</span><b>${Math.round(up.rate * 100)}%</b></div><div class="opt2"><span>Population</span><b>${n0(E.popOf(G, e.id))}M</b></div>`;
-    $('nav').innerHTML = [['map', 'Galaxy'], ...NAV].map(([k, t]) => `<button data-nav="${k}" aria-pressed="${(U.screen || 'map') === k}">${t}</button>`).join('');
-    panel(); screen(); newsList(); hint(); draw(); $('endTurn').textContent = G.over ? 'See the ending' : 'End turn';
+    $('nav').innerHTML = [['map', 'Galaxy'], ...NAV].map(([k, t]) => `<button data-nav="${k}" aria-pressed="${(U.screen || 'map') === k}">${t}${k === 'map' && U.threats.length ? `<i class="badge" aria-label="${plural(U.threats.length, 'warning')}">${U.threats.length}</i>` : ''}</button>`).join('');
+    panel(); screen(); alerts(); newsList(); hint(); draw(); $('endTurn').textContent = G.over ? 'See the ending' : 'End turn';
     if (keep && $(keep) && document.activeElement !== $(keep)) $(keep).focus({ preventScroll: true });
   }
   function income(up) { const e = me(); let t = up.total * e.tax / 100 * .6; for (const o of G.empires) if (o !== e && o.alive && e.contact[o.id]) t += E.tradeIncome(G, e, o.id); return t; }
   const KIND = { science: '#ff86bd', battle: '#ff6a4d', war: '#ff3b2d', conquest: '#ff6a4d', diplo: '#6fb1ff', event: '#ffcf5a', colony: '#6bd592', build: '#a98cff', ships: '#8fb0f5', explore: '#7fe0d6', spy: '#c5a2ff' };
   function newsList() {
     const el = $('news'); el.hidden = !!U.screen;
-    el.innerHTML = G.news.slice().reverse().map((n, i) => `<button data-n="${G.news.length - 1 - i}" style="--c:${KIND[n.kind] || '#8d879b'}">${esc(n.text)}${n.battle && G.battles.some(b => b.id === n.battle && !b.tac) ? ' <u>Watch</u>' : ''}</button>`).join('');
+    el.innerHTML = byWeight().map(newsLine).join('');
+  }
+  // The turn's news as positions in G.news: the most important first, then the latest
+  const byWeight = () => G.news.map((n, i) => i).sort((a, b) => (G.news[b].level || 0) - (G.news[a].level || 0) || b - a);
+  function newsLine(i) { const n = G.news[i]; return `<button data-n="${i}" class="${n.level === 2 ? 'urgent' : n.level ? 'major' : ''}" style="--c:${KIND[n.kind] || '#8d879b'}">${esc(n.text)}${n.battle && G.battles.some(b => b.id === n.battle && !b.tac) ? ' <u>Watch</u>' : ''}</button>`; }
+  function openNews(i) {
+    const n = G.news[i], w = n.battle && G.battles.find(x => x.id === n.battle && !x.tac);
+    if (w) watch(w); else if (n.star != null) look(n.star); else if (n.kind === 'science') go('research'); else if (n.kind === 'diplo' || n.kind === 'war' || n.kind === 'spy') go('diplomacy');
+  }
+  // Shows a world on the map
+  function look(id) { Object.assign(U, { screen: null, talk: null, said: '', fleet: null, mode: null, sel: id }); refresh(); const s = G.stars[id]; U.cam.x = s.x; U.cam.y = s.y; hold(); draw(); }
+
+  // ---------- Warnings ----------
+  const SIGN = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.500 22 20.500H2z"/><path d="M12 10v4.500M12 17.500v.1"/></svg>';
+  function threatText(t) {
+    const s = G.stars[t.star], who = t.who.map(i => spName(G.empires[i])).join(' and '), when = n => (n ? `in ${plural(n, 'turn')}` : 'now');
+    const guard = E.fleetAt(G, G.human, s.id), pw = guard ? E.fleetStats(G, guard).power : 0;
+    return {
+      title: t.siege ? `${s.name} is under attack` : t.ships ? `Attack on ${s.name} ${when(t.eta)}` : `Invasion of ${s.name} ${when(t.eta)}`,
+      them: `${who}: ${[t.ships ? `${plural(t.ships, 'ship')}, strength ${n0(t.power)}` : '', t.troops ? `${n0(t.troops)}M soldiers${t.ships ? ` landing ${when(t.land)}` : ''}` : ''].filter(Boolean).join(', and ')}.`,
+      you: `You have ${s.bases ? plural(s.bases, 'missile base') : 'no missile bases'}, ${pw ? `ships of strength ${n0(pw)}` : 'no warships'} and ${n0(s.pop)}M people there.`
+    };
+  }
+  function alerts() {
+    const el = $('alerts'), T = U.threats, max = W > 900 ? 3 : 1; el.hidden = !!U.screen || (!T.length && !G.news.length);
+    if (el.hidden) { el.innerHTML = ''; return; }
+    el.innerHTML = T.slice(0, max).map(t => { const x = threatText(t); return `<button class="alert" data-look="${t.star}">${SIGN}<span><b>${esc(x.title)}</b><span>${esc(x.them)}</span></span></button>`; }).join('')
+      + `<div class="row">${T.length > max ? `<button class="more hot" data-report>All ${T.length} warnings</button>` : ''}${G.news.length ? `<button class="more newsbtn" data-report>${plural(G.news.length, 'report')}</button>` : ''}</div>`;
+  }
+  // Everything that happened this turn. It opens by itself when something needs the player.
+  function report() {
+    const list = byWeight(), big = list.filter(i => G.news[i].level), rest = list.filter(i => !G.news[i].level), bad = U.threats.length || big.some(i => G.news[i].level === 2);
+    dialog(`<h2>${bad ? 'Warning' : `News of turn ${G.turn}`}</h2>${U.threats.map(t => { const x = threatText(t); return `<button class="alert" data-look="${t.star}">${SIGN}<span><b>${esc(x.title)}</b><span>${esc(x.them)} ${esc(x.you)}</span></span></button>`; }).join('')}
+      ${big.length ? `<div class="paper">${big.map(newsLine).join('')}</div>` : ''}${rest.length ? (bad || big.length ? `<details><summary>Show ${plural(rest.length, 'other report')}</summary><div class="paper">${rest.map(newsLine).join('')}</div></details>` : `<div class="paper">${rest.map(newsLine).join('')}</div>`) : ''}
+      <div class="row"><button class="btn go" data-close>Continue</button></div>`);
+  }
+  // After a turn: is there an enemy the player has not been warned about, or news that cannot wait?
+  function newDanger() {
+    const keys = E.threats(G).flatMap(t => t.parts.map(p => p.key)), old = Array.isArray(G.warned) ? G.warned : [];
+    G.warned = keys;
+    return keys.some(k => !old.includes(k)) ? 'war' : G.news.some(n => n.level === 2) ? 'boom' : null;
   }
   function hint() {
     const h = $('hint'); let t = '';
@@ -401,7 +448,9 @@
     const g = E.grade(e, s), can = E.canSettle(e, s), cap = E.maxPop(G, s, e);
     const sub = `${BIOMES[s.biome].name} world${met ? `, ${own ? 'yours' : esc(o.name)}` : ''}`;
     const extra = `<div class="chips">${chip(g)}<span class="chip">${MINERALS[s.min].name}</span>${s.artifact ? '<span class="chip">Ancient archives, research doubled</span>' : ''}${s.relic && s.owner < 0 ? '<span class="chip">Ruins to study</span>' : ''}</div>`;
-    if (own) return head(sub, true) + `<div class="body">${extra}${colony(s)}${rallyBtn(s)}${fleetsAt(s)}</div>`;
+    const t = own && U.threats.find(q => q.star === s.id), tx = t && threatText(t);
+    const danger = t ? `<div class="alert">${SIGN}<span><b>${esc(tx.title)}</b><span>${esc(tx.them)} ${esc(tx.you)}</span>${s.auto && s.focus === 'defence' ? '' : '<button class="btn" data-focus="defence">Focus on defence</button>'}</span></div>` : '';
+    if (own) return head(sub, true) + `<div class="body">${danger}${extra}${colony(s)}${rallyBtn(s)}${fleetsAt(s)}</div>`;
     const others = G.empires.filter(x => x !== e && x.alive && e.contact[x.id]);
     let txt = s.guarded ? 'The Mootkeeper destroys anything that comes close. You will need a real battle fleet.' : can ? `Holds ${cap}M ${SPECIES[e.sp].adj} colonists with your current technology.` : `Hostile to ${spName(e)}. You need ${envName(BIOMES[s.biome].hazard)} from life sciences to live here.`;
     let foreign = '';
@@ -455,7 +504,8 @@
   }
   function fleetPanel(f) {
     const e = me(), o = G.empires[f.owner], own = o === e, s = f.at != null ? G.stars[f.at] : null, st = E.fleetStats(G, own && s ? { owner: f.owner, ships: U.count } : f), many = Object.keys(f.ships).length > 1;
-    const where = s ? `At ${esc(s.name)}` : `Bound for ${own ? esc(G.stars[f.to].name) : 'parts unknown'}${own ? `, ${plural(E.eta(f, G.stars[f.to], f.speed), 'turn')}` : ''}`;
+    const aim = own ? null : U.threats.map(t => ({ star: t.star, part: t.parts.find(p => p.kind === 'fleet' && p.id === f.id) })).find(t => t.part);
+    const where = s ? `At ${esc(s.name)}` : `Bound for ${own ? esc(G.stars[f.to].name) : aim ? `${esc(G.stars[aim.star].name)}, ${plural(aim.part.eta, 'turn')}` : 'parts unknown'}${own ? `, ${plural(E.eta(f, G.stars[f.to], f.speed), 'turn')}` : ''}`;
     let act = '';
     if (own && s) {
       if (E.fleetStats(G, f).colony && s.owner < 0) act += E.canSettle(e, s) ? `<button class="btn go" data-settle="${f.id}">Settle ${esc(s.name)}, holds ${E.maxPop(G, s, e)}M</button>` : `<p class="small warn">${s.guarded ? 'The Mootkeeper will not let you land.' : `You cannot live on this ${BIOMES[s.biome].name.toLowerCase()} world yet.`}</p>`;
@@ -598,7 +648,7 @@
   function next() {
     refresh();
     if (G.over) { gameOver(); return; }
-    const p = queue.shift(); if (!p) return;
+    const p = queue.shift(); if (!p) { if (U.report) { fx(U.report); U.report = null; report(); } return; }
     const e = me();
     if (p.kind === 'tech') {
       const ch = E.techChoices(e, p.field), r = e.res[p.field];
@@ -662,7 +712,7 @@
   function menu() {
     const o = G.opts, sw = (k, t, d) => `<button class="opt" data-opt="${k}"><b>${t}: ${o[k] ? 'on' : 'off'}</b><span class="small soft">${d}</span></button>`;
     const v = SND.get(), vol = (k, t) => `<label class="vol"><span>${t}</span><input type="range" min="0" max="100" step="5" value="${Math.round(v[k] * 100)}" data-vol="${k}" style="--c:var(--hot);--p:${v[k] * 100}%"></label>`;
-    dialog(`<h2>Menu</h2><div class="card" style="background:var(--wash)"><div class="row"><h3 class="grow">Sound</h3><button class="btn" style="background:#fff" data-mute></button></div>${vol('music', 'Music')}${vol('fx', 'Effects')}</div>${sw('retreat', 'Retreat when losing', 'Your fleets withdraw from a hopeless battle.')}${sw('autoBattle', 'Fight battles automatically', 'When off, you choose before each battle: take command, automatic or retreat.')}${sw('skip', 'Skip battle replays', 'Battles still appear in the news, where you can watch them.')}${sw('autoTech', 'Choose research for me', 'New projects start without asking.')}
+    dialog(`<h2>Menu</h2><div class="card" style="background:var(--wash)"><div class="row"><h3 class="grow">Sound</h3><button class="btn" style="background:#fff" data-mute></button></div>${vol('music', 'Music')}${vol('fx', 'Effects')}</div>${sw('retreat', 'Retreat when losing', 'Your fleets withdraw from a hopeless battle.')}${sw('autoBattle', 'Fight battles automatically', 'When off, you choose before each battle: take command, automatic or retreat.')}${sw('skip', 'Skip battle replays', 'Battles still appear in the news, where you can watch them.')}${sw('noReport', 'Skip the warning report', 'Warnings still show on the map, but the turn does not stop for them.')}${sw('autoTech', 'Choose research for me', 'New projects start without asking.')}
       <p class="small soft">${cloud ? 'The game saves every turn, in this browser and in your private copy online.' : 'The game saves every turn in this browser.'} Save to a file to keep a copy on your device or move the game to another one.</p>
       <div class="row"><button class="btn" data-savefile>Save to a file</button><button class="btn" data-loadfile>Load a save</button></div><div class="row"><button class="btn go" data-close>Back to the game</button><button class="btn" data-help>How to play</button><button class="btn bad" data-new>Leave for the start screen</button></div>`);
   }
@@ -738,13 +788,14 @@
     U.mode = null; U.fleet = null; U.said = '';
     save(true); U.busy = true;
     try { const it = E.turnSteps(G); let r = it.next(); while (!r.done) r = it.next(await fightIt(r.value)); } finally { U.busy = false; }
+    const danger = newDanger(); U.report = G.opts.noReport ? null : danger;
     save(true);
     if (U.talk != null && !G.empires[U.talk].alive) U.talk = null;
     queue = G.pending.slice();
     refresh();
     const show = G.opts.skip ? [] : G.battles.filter(b => !b.tac).slice(0, 3);
     const run = () => { const b = show.shift(); if (b) watch(b, run); else next(); };
-    if (!show.length && !queue.length && !G.over) { const n = NEWSFX.find(([k]) => G.news.some(x => k.includes(x.kind))); if (n) setTimeout(fx, 350, n[1]); }
+    if (!show.length && !queue.length && !U.report && !G.over) { const n = danger ? [0, danger] : NEWSFX.find(([k]) => G.news.some(x => k.includes(x.kind))); if (n) setTimeout(fx, 350, n[1]); }
     run();
   }
   // The most important news of the turn decides what you hear
@@ -758,7 +809,8 @@
     $('endTurn').onclick = endTurn; $('menuBtn').onclick = menu;
     $('nav').onclick = e => { const b = e.target.closest('[data-nav]'); if (b) go(b.dataset.nav); };
     $('hint').onclick = e => { if (e.target.closest('[data-cancel]')) { U.mode = null; U.fleet = null; refresh(); } };
-    $('news').onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const n = G.news[+b.dataset.n], w = n.battle && G.battles.find(x => x.id === n.battle && !x.tac); if (w) watch(w); else if (n.star != null) { U.sel = n.star; U.fleet = null; U.mode = null; refresh(); } else if (n.kind === 'science') go('research'); else if (n.kind === 'diplo') go('diplomacy'); };
+    $('news').onclick = e => { const b = e.target.closest('[data-n]'); if (b) openNews(+b.dataset.n); };
+    $('alerts').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.look) look(+b.dataset.look); else report(); };
     $('panel').addEventListener('click', panelClick); $('panel').addEventListener('input', panelInput); $('panel').addEventListener('change', panelChange);
     $('panel').addEventListener('focusin', e => { if (e.target.dataset.n) e.target.select(); }); $('panel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.n) e.target.blur(); });
     $('screen').addEventListener('click', screenClick); $('screen').addEventListener('input', screenInput); $('screen').addEventListener('change', screenChange);
@@ -768,7 +820,7 @@
     // A soft click for every button; buttons with a sound of their own are left out
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (!b) return; if ('mute' in b.dataset) { SND.toggle(); return; } if (b.id !== 'endTurn' && !b.dataset.settle) fx(b.classList.contains('go') ? 'ok' : 'click'); });
     SND.watch(muteButtons);
-    addEventListener('resize', () => { if (G) { size(); bg = null; draw(); } else paintSky(); });
+    addEventListener('resize', () => { if (G) { size(); bg = null; alerts(); draw(); } else paintSky(); });
     addEventListener('keydown', e => {
       if (!$('ending').hidden) { if (e.key === 'Escape') { hideEnding(); refresh(); } return; }
       if (!G || U.busy || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
@@ -861,6 +913,7 @@
   function modalClick(ev) {
     const b = ev.target.closest('button'), m = $('modal'); if (!b) return; const d = b.dataset;
     if ('close' in d) return closeDialog();
+    if (d.look) { closeDialog(); return look(+d.look); } if (d.n) { closeDialog(); return openNews(+d.n); }
     if (d.tek) return m.ontek(d.tek);
     if (d.fight) return m.onfight(d.fight);
     if (d.ans) return m.onanswer(d.ans === '1');
