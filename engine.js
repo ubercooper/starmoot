@@ -289,7 +289,8 @@
   function setTreaty(G, a, b, t) { const p = pact(G, a, b); p.t = t; p.since = G.turn; if (t === 'war') { p.trade = 0; p.tradeAge = 0; } }
 
   // ---------- News and choices waiting for the player ----------
-  function news(G, to, kind, text, star) { if (to === G.human) G.news.push({ turn: G.turn, kind, text, star: star == null ? null : star }); }
+  // level: 2 stops the player with a report, 1 is a headline, nothing is routine
+  function news(G, to, kind, text, star, level) { if (to === G.human) { const n = { turn: G.turn, kind, text, star: star == null ? null : star }; if (level) n.level = level; G.news.push(n); } }
   function ask(G, item) { G.pending.push(item); }
 
   // ---------- Colony economy ----------
@@ -644,7 +645,7 @@
     if (a === G.human || b === G.human) {
       const me = a === G.human ? 0 : 1, won = r.winner === me, foe = G.empires[me ? a : b];
       G.battles.push({ id: G.nextId++, star: star.id, e: [a, b], before, log: r.log, winner: r.winner, left: r.left, lost, basesLost, tac: !!r.tac, biome: star.owner === b ? star.biome : null });
-      news(G, G.human, 'battle', `${won ? 'Victory' : 'Defeat'} at ${star.name} against the ${SPECIES[foe.sp].name}. You lost ${lost[me]} ship${lost[me] === 1 ? '' : 's'}, they lost ${lost[1 - me]}.`, star.id);
+      news(G, G.human, 'battle', `${won ? 'Victory' : 'Defeat'} at ${star.name} against the ${SPECIES[foe.sp].name}. You lost ${lost[me]} ship${lost[me] === 1 ? '' : 's'}, they lost ${lost[1 - me]}.`, star.id, 1);
       G.news[G.news.length - 1].battle = G.battles[G.battles.length - 1].id;
     }
   }
@@ -669,11 +670,11 @@
       star.guarded = false; e.stats.kills++;
       const gifts = shuffle(G, Object.keys(TECH).filter(id => TECH[id].t >= 5 && TECH[id].t <= 6 && !e.known[id])).slice(0, 2);
       gifts.forEach(id => learn(G, e, id));
-      G.empires.forEach(o => news(G, o.id, 'event', o.id === owner ? `The Mootkeeper is destroyed! In its wreck you found ${gifts.map(g => TECH[g].name).join(' and ') || 'ancient records'}. ${star.name} is free to settle.` : `The ${SPECIES[e.sp].name} destroyed the Mootkeeper. ${star.name} is free to settle.`, star.id));
+      G.empires.forEach(o => news(G, o.id, 'event', o.id === owner ? `The Mootkeeper is destroyed! In its wreck you found ${gifts.map(g => TECH[g].name).join(' and ') || 'ancient records'}. ${star.name} is free to settle.` : `The ${SPECIES[e.sp].name} destroyed the Mootkeeper. ${star.name} is free to settle.`, star.id, 1));
     } else {
       star.wardenDmg = 0;
       if (A.fleet) retreat(G, A.fleet, star);
-      news(G, owner, 'battle', `The Mootkeeper at ${star.name} destroyed ${lost} of your ships.`, star.id);
+      news(G, owner, 'battle', `The Mootkeeper at ${star.name} destroyed ${lost} of your ships.`, star.id, 1);
     }
     if (owner === G.human) { G.battles.push({ id: G.nextId++, star: star.id, e: [owner, -1], before, log: r.log, winner: r.winner, left: r.left, lost: [lost, r.winner === 0 ? 1 : 0], basesLost: 0, tac: !!r.tac, biome: 'terran' }); G.news[G.news.length - 1].battle = G.battles[G.battles.length - 1].id; }
   }
@@ -692,10 +693,10 @@
       if (dmg <= 0) continue;
       const kill = Math.min(star.pop, Math.min(star.pop * .3 + 2, dmg * .035)), fac = Math.min(star.fac, Math.min(star.fac * .3, dmg * .05));
       star.pop -= kill; star.fac -= fac;
-      news(G, star.owner, 'battle', `The ${SPECIES[o.sp].name} bombarded ${star.name}: ${kill.toFixed(0)}M dead, ${Math.round(fac)} factories lost.`, star.id);
+      news(G, star.owner, 'battle', `The ${SPECIES[o.sp].name} bombarded ${star.name}: ${kill.toFixed(0)}M dead, ${Math.round(fac)} factories lost.`, star.id, 1);
       news(G, f.owner, 'battle', `Your fleet bombarded ${star.name}: ${kill.toFixed(0)}M dead, ${Math.round(fac)} factories destroyed.`, star.id);
       if (star.pop < .5) {
-        news(G, star.owner, 'battle', `${star.name} was wiped out.`, star.id); news(G, f.owner, 'battle', `Nothing lives on ${star.name} any more.`, star.id);
+        news(G, star.owner, 'battle', `${star.name} was wiped out.`, star.id, 2); news(G, f.owner, 'battle', `Nothing lives on ${star.name} any more.`, star.id, 1);
         const was = star.owner; clearColony(star);
         for (const x of G.empires) if (x.alive && x.id !== f.owner && x.id !== was) relate(G, x.id, f.owner, -8);
         return;
@@ -749,13 +750,13 @@
       newColony(star, e.id, men); star.fac = biomeFac; star.terra = terra;
       e.explored[star.id] = 1;
       stolen.forEach(id => learn(G, e, id));
-      news(G, t.owner, 'conquest', `${star.name} is yours. ${landed - men}M soldiers fell, ${men}M hold the planet${stolen.length ? `, and you captured ${stolen.map(i => TECH[i].name).join(' and ')}` : ''}.`, star.id);
-      news(G, was, 'conquest', `The ${SPECIES[e.sp].name} conquered ${star.name}.`, star.id);
+      news(G, t.owner, 'conquest', `${star.name} is yours. ${landed - men}M soldiers fell, ${men}M hold the planet${stolen.length ? `, and you captured ${stolen.map(i => TECH[i].name).join(' and ')}` : ''}.`, star.id, 1);
+      news(G, was, 'conquest', `The ${SPECIES[e.sp].name} conquered ${star.name}.`, star.id, 2);
       e.stats.taken++;
     } else {
       star.pop = def;
-      news(G, t.owner, 'battle', `The invasion of ${star.name} failed. ${def}M defenders remain.`, star.id);
-      news(G, was, 'battle', `${star.name} threw back a ${SPECIES[e.sp].adj} invasion. ${def0 - def}M defenders fell.`, star.id);
+      news(G, t.owner, 'battle', `The invasion of ${star.name} failed. ${def}M defenders remain.`, star.id, 1);
+      news(G, was, 'battle', `${star.name} threw back an invasion by the ${SPECIES[e.sp].name}. ${def0 - def}M defenders fell.`, star.id, 2);
     }
   }
 
@@ -772,12 +773,12 @@
       const caught = rnd(G) < .35;
       if (s.mission === 'steal' && opts.length) {
         const id = pick(G, opts); learn(G, e, id, `Your spies stole ${TECH[id].name} from the ${SPECIES[o.sp].name}. ${TECH[id].desc}.`);
-        if (caught) news(G, o.id, 'spy', `${SPECIES[e.sp].adj} spies stole ${TECH[id].name} from you.`);
+        if (caught) news(G, o.id, 'spy', `${SPECIES[e.sp].adj} spies stole ${TECH[id].name} from you.`, null, 1);
       } else if (s.mission === 'sabotage') {
         const t = pick(G, G.stars.filter(x => x.owner === o.id)); if (!t) continue;
         const f = Math.round(Math.min(t.fac * .35, 25 + G.turn / 3)), b = Math.min(t.bases, 2); t.fac -= f; t.bases -= b;
         news(G, e.id, 'spy', `Your saboteurs destroyed ${f} factories${b ? ` and ${b} missile bases` : ''} on ${t.name}.`, t.id);
-        news(G, o.id, 'spy', `Saboteurs${caught ? ` from the ${SPECIES[e.sp].name}` : ''} destroyed ${f} factories${b ? ` and ${b} missile bases` : ''} on ${t.name}.`, t.id);
+        news(G, o.id, 'spy', `Saboteurs${caught ? ` from the ${SPECIES[e.sp].name}` : ''} destroyed ${f} factories${b ? ` and ${b} missile bases` : ''} on ${t.name}.`, t.id, 1);
       } else continue;
       if (caught) { relate(G, e.id, o.id, s.mission === 'steal' ? -12 : -20); news(G, e.id, 'spy', `The ${SPECIES[o.sp].name} know it was you.`); }
     }
@@ -826,14 +827,14 @@
     if (G.turn < 15 || rnd(G) > .035) return;
     const own = G.stars.filter(s => s.owner >= 0); if (!own.length) return;
     const s = pick(G, own), e = G.empires[s.owner];
-    const say = (mine, others) => G.empires.forEach(o => { if (o === e) news(G, o.id, 'event', mine, s.id); else if (o.contact[e.id]) news(G, o.id, 'event', others); });
+    const say = (mine, others, level) => G.empires.forEach(o => { if (o === e) news(G, o.id, 'event', mine, s.id, level); else if (o.contact[e.id]) news(G, o.id, 'event', others); });
     const who = SPECIES[e.sp].name;
     switch (irnd(G, 0, 5)) {
       case 0: if (s.min !== 'ultra' && s.min !== 'rich') { s.min = 'rich'; say(`Miners struck a deep lode on ${s.name}. Its minerals are now rich.`, `The ${who} found rich minerals on ${s.name}.`); } break;
-      case 1: s.pop *= .65; say(`Plague on ${s.name}: a third of the population is dead.`, `Plague struck the ${SPECIES[e.sp].adj} world ${s.name}.`); break;
+      case 1: s.pop *= .65; say(`Plague on ${s.name}: a third of the population is dead.`, `Plague struck the ${SPECIES[e.sp].adj} world ${s.name}.`, 1); break;
       case 2: s.size += 20; say(`The seas of ${s.name} bloomed. The planet can support more people.`, `The ${SPECIES[e.sp].adj} world ${s.name} is flourishing.`); break;
       case 3: { const c = FIELD_IDS.flatMap(f => techChoices(e, f)); if (c.length) { const id = pick(G, c); learn(G, e, id); say(`A derelict drifted into ${s.name}. Engineers learned ${TECH[id].name} from it.`, `The ${who} salvaged an alien derelict.`); } break; }
-      case 4: { const n = Math.round(s.fac * .25); s.fac -= n; say(`A stellar flare hit ${s.name} and ruined ${n} factories.`, `A stellar flare hit ${s.name}.`); break; }
+      case 4: { const n = Math.round(s.fac * .25); s.fac -= n; say(`A stellar flare hit ${s.name} and ruined ${n} factories.`, `A stellar flare hit ${s.name}.`, 1); break; }
       case 5: { const n = Math.round(40 + G.turn * 2); e.treasury += n; say(`Prospectors on ${s.name} donated ${n} credits to the treasury.`, `The ${who} came into money.`); break; }
     }
   }
@@ -885,7 +886,7 @@
     for (const e of G.empires) if (e.alive && !G.stars.some(s => s.owner === e.id)) {
       e.alive = false;
       G.fleets = G.fleets.filter(f => f.owner !== e.id); G.troops = G.troops.filter(t => t.owner !== e.id);
-      G.empires.forEach(o => news(G, o.id, 'event', `The ${e.name} is no more.`));
+      G.empires.forEach(o => news(G, o.id, 'event', `The ${e.name} is no more.`, null, 1));
       G.pending = G.pending.filter(p => p.from !== e.id && p.who !== e.id);
     }
     const alive = G.empires.filter(e => e.alive);
@@ -1048,7 +1049,32 @@
     return false;
   }
 
+  // Enemy forces bearing on the player's worlds, one entry per world, the most pressing first.
+  // Only what the player can see counts. Orders are not known, so a target is read off the course a fleet is flying.
+  function threats(G) {
+    const own = G.stars.filter(s => s.owner === G.human), by = {};
+    const ahead = o => {
+      const d = G.stars[o.to], L = dist(o, d) || 1, ux = (d.x - o.x) / L, uy = (d.y - o.y) / L; let best = null, bd = 1e9;
+      for (const s of own) { const x = s.x - o.x, y = s.y - o.y, far = x * ux + y * uy; if (far >= 0 && far < bd && Math.abs(x * uy - y * ux) < .15) { best = s; bd = far; } }
+      return best;
+    };
+    const add = (star, o, kind, eta, more) => {
+      const t = by[star.id] || (by[star.id] = { star: star.id, eta: 99, siege: false, ships: 0, power: 0, troops: 0, land: null, who: [], parts: [] });
+      t.eta = Math.min(t.eta, eta); if (!t.who.includes(o.owner)) t.who.push(o.owner);
+      t.parts.push({ key: kind + o.id, id: o.id, kind, eta, x: o.x, y: o.y });
+      if (kind === 'troops') { t.troops += o.n; t.land = t.land == null ? eta : Math.min(t.land, eta); } else { t.ships += more.n; t.power += more.power; if (kind === 'siege') t.siege = true; }
+    };
+    for (const f of G.fleets) {
+      if (!atWar(G, f.owner, G.human)) continue;
+      const st = fleetStats(G, f); if (!st.power && !st.bombs) continue;
+      if (f.at != null) { if (G.stars[f.at].owner === G.human) add(G.stars[f.at], f, 'siege', 0, st); continue; }
+      const s = visible(G, f) && ahead(f); if (s) add(s, f, 'fleet', eta(f, s, f.speed), st);
+    }
+    for (const t of G.troops) { if (!atWar(G, t.owner, G.human) || !visible(G, t)) continue; const s = ahead(t); if (s) add(s, t, 'troops', eta(t, s, t.speed)); }
+    return Object.values(by).sort((a, b) => a.eta - b.eta || b.troops - a.troops || b.power - a.power);
+  }
+
   H.engine = { rnd, irnd, pick, shuffle, clamp, dist, fx, fieldLevel, techCost, techChoices, learn, grade, canSettle, maxPop, potential, computeDesign, addDesign, autoDesign, activeDesigns, weaponSpec, specialSpec,
     fleetAt, shipCount, fleetStats, addShips, inRange, rangeTo, sendFleet, rallyOf, canRally, fitDesign, roomFor, recallFleet, eta, sendTroops, recallTroops, pact, treaty, atWar, relate, setTreaty, news, ask, gross, upkeep, netProduction, cleanCost, maxFactories,
-    growthOf, governor, setSlider, forecast, colonize, tradeIncome, popOf, votesOf, councilResult, defyCouncil, endTurn, newGame, visible, BASE_COST, fight, turnSteps, expect, volley, verdict, stackPower, stackOf, planetStack };
+    growthOf, governor, setSlider, forecast, colonize, tradeIncome, popOf, votesOf, councilResult, defyCouncil, endTurn, newGame, visible, threats, BASE_COST, fight, turnSteps, expect, volley, verdict, stackPower, stackOf, planetStack };
 })(globalThis.H);
