@@ -39,10 +39,14 @@
     { title: 'Welcome, Chancellor', view: () => ({ text: 'You lead the Humans, who live on a single world. In this practice game you will settle a second one, meet a neighbour and learn what credits are for. Nothing here touches a game you have saved.', next: 'Start' }) },
     { title: 'Your home world', view: (G, U) => (onMap(U, home(G)) ? { text: 'This is Sol. Its people run its factories, and together they make output. Output pays for everything a world does, so more people and more factories mean a stronger empire.', at: '#panel .facts', next: true } : goHome(G, U, 'Start with your home world.')) },
     { title: 'Five ways to spend output', view: (G, U) => (onMap(U, home(G)) ? { text: 'Ships fills the shipyard. Defence builds missile bases. Industry builds factories. Ecology cleans up pollution, then helps people grow. Research earns new technology. They always add up to 100%.', at: '#panel .sliders', next: true } : goHome(G, U, 'Next, how Sol spends its output.')) },
-    { title: 'Let the governor help', view: (G, U) => {
-      if (!onMap(U, home(G))) return goHome(G, U, 'The governor works from the world itself.');
-      return T(G).tried ? { text: 'The sliders moved to match. Now press Balanced, which suits a young empire well.', at: '#panel [data-focus="balanced"]' } : { text: 'You can move sliders yourself, or pick a focus and let the governor do it. Press Research and watch the sliders move.', at: '#panel [data-focus="research"]' };
+    { title: 'Auto manage', view: (G, U) => {
+      const h = home(G);
+      if (!onMap(U, h)) return goHome(G, U, 'Each world can look after itself.');
+      if (h.held) return { text: 'Sol is locked, so its settings cannot change. Press Locked to unlock it.', at: '#panel [data-held]' };
+      if (!h.auto) return { text: 'Auto manage is off, so you set the ratios here. Press the switch to turn it back on.', at: '#panel [data-manage]' };
+      return T(G).tried ? { text: 'The split changed to match. Now press Balanced, which suits a young empire well.', at: '#panel [data-focus="balanced"]' } : { text: 'Auto manage is on, so Sol sets its own split. It keeps the planet clean and builds factories first, then follows the focus you pick. Press Research and watch the split change.', at: '#panel [data-focus="research"]' };
     }, done: G => { const h = home(G), on = h.auto && h.focus; if (on === 'research') T(G).tried = 1; return !!T(G).tried && on === 'balanced'; } },
+    { title: 'Lock a world', view: (G, U) => (onMap(U, home(G)) ? { text: 'You can turn auto manage off and drag the ratios yourself. Lock stops accidental changes, which is handy on a phone. For now, leave auto manage on. Both are on the Colonies screen too.', at: '#panel [data-held]', next: true } : goHome(G, U, 'One more thing on this panel.')) },
     { title: 'Send your colony ship', view: (G, U) => {
       const f = colonyFleet(G), goal = G.stars[T(G).goal], h = home(G);
       if (!f) return { text: 'Your colony ship is gone, so there is nothing to send. Carry on, and Sol will build another.', next: true };
@@ -73,7 +77,7 @@
       return onMap(U, h) ? { text: 'Choose how many people to send, then press Choose target. Sol soon grows back.', at: '#panel [data-troops]' } : goHome(G, U, `${to.name} starts with only a few million people. Sol can spare some.`);
     }, done: G => G.troops.some(t => t.owner === G.human) },
     { title: 'End the turn and read the news', enter: G => { T(G).from = G.turn; }, view: (G, U) => ({ text: 'Press End turn. What happened shows in the news at the bottom left of the map, and pressing an item takes you to it. On a phone, close the world panel to see the news.', at: '#endTurn' }), done: G => G.turn > T(G).from },
-    { title: 'Building ships', view: (G, U) => (onMap(U, home(G)) ? { text: 'The shipyard builds what you choose here, and the Ships slider sets how fast. The box beside it says how many to build. Sol is making more colony ships, so keep settling good worlds. Ships cost upkeep every turn, so build what you need.', at: '#build', next: true } : goHome(G, U, 'Next, the shipyard.')) },
+    { title: 'Building ships', view: (G, U) => (onMap(U, home(G)) ? { text: 'Choose here what Sol builds, and how many. With auto manage on, ships wait until the factories are built, unless you pick the Ships focus. Sol is set to build colony ships, so you can keep settling good worlds. Every ship costs upkeep, so build only what you need.', at: '#build', next: true } : goHome(G, U, 'Next, the shipyard.')) },
     { title: 'Research', view: (G, U) => (U.screen === 'research' ? { text: 'Six sciences advance side by side, each on one project. Funding decides how your research is shared between them. No empire can discover everything, so later you will want to exchange technology with others.', at: '#screen .grid .card', next: true } : { text: 'Every colony adds to your research. Open the Research screen.', at: '[data-nav="research"]' }) },
     { title: 'Trade with a neighbour', enter: envoy, view: (G, U) => {
       const o = G.empires[T(G).friend];
@@ -94,7 +98,7 @@
       if (U.screen) return { text: 'Credits are your savings, shown as Treasury at the top. The small number beside it is what trade and tax add each turn. Credits buy extra output on any world, so let us spend some. Go back to the Galaxy map.', at: '[data-nav="map"]' };
       if (!onMap(U, h)) return goHome(G, U, 'Credits buy extra output.');
       if (e.treasury < 25) return { text: 'When you have at least 25 credits, buttons appear under Shipyard that turn them into extra output for that world.', next: true };
-      return { text: 'Press +25. Those credits become extra output here next turn, spent the way the sliders say. This helps most on a young colony that makes little by itself.', at: '#panel [data-rush="25"]' };
+      return { text: 'Press +25. Those credits become extra output here next turn, split the same way as the rest. This helps most on a young colony that makes little by itself.', at: '#panel [data-rush="25"]' };
     }, done: G => G.stars.some(s => s.owner === G.human && s.boost > 0) },
     { title: 'Tax and your colonies', view: (G, U) => (U.screen === 'colonies' ? { text: 'All your worlds are listed here. Tax turns part of every world\'s output into credits: 100 output becomes 60 credits, so tax only when you want to move wealth to where it is needed. Output that a world cannot use also becomes credits, at half value.', at: '#screen .head .seg', next: true } : { text: 'Trade is one source of credits. Tax is the other. Open Colonies.', at: '[data-nav="colonies"]' }) },
     { title: 'War and defence', view: () => ({ text: 'If an enemy comes near, give that world the Defence focus to build missile bases, and gather warships there. When fleets meet you can command the battle yourself, let it play out, or retreat. To take an enemy world, defeat what guards it, then send more people than live there.', next: true }) },

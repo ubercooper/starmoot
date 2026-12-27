@@ -198,3 +198,23 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 .coached{outline:3px solid #f0a800;outline-offset:3px;border-radius:10px;box-shadow:0 0 0 8px #ffcf5a66}
 .nav .coached{outline-offset:-3px;box-shadow:none}
 @media(max-width:900px){.coach{flex-direction:column;align-items:stretch;padding:8px 12px 10px;font-size:15px;line-height:1.35}.ctext .small{float:right;margin:2px 0 0 10px}.cbtns{margin:0}.cbtns [data-coach=next]{flex:1;order:3}}
+/* Colony controls */
+.ctrls{display:grid;gap:10px}.sliders{display:grid;gap:4px}
+.switch{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0;font-weight:700;font-size:16px}
+.switch i{flex:none;width:46px;height:28px;border-radius:14px;background:#a49eb0;position:relative;transition:background .15s}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch[aria-checked=true] i{background:var(--good)}.switch[aria-checked=true] i::after{transform:translateX(18px)}
+.hold{display:inline-flex;align-items:center;gap:7px;padding:0 13px}.hold[aria-pressed=true]{background:var(--ink);color:#fff}.hold[aria-pressed=true]:hover:not(:disabled){background:#3a3248}
+.sl input{touch-action:pan-y}.sl input:disabled{cursor:default}
+.sl input:disabled::-webkit-slider-thumb{visibility:hidden}.sl input:disabled::-moz-range-thumb{visibility:hidden}
+.sl .lock:disabled{opacity:1}
+/* On touch screens only the handle moves a slider, so scrolling past or tapping the track changes nothing */
+@media(pointer:coarse){
+  .sl input{pointer-events:none}.sl input:not(:disabled)::-webkit-slider-thumb{pointer-events:auto;width:30px;height:30px;border-width:8px;margin-top:-11px}.sl input:not(:disabled)::-moz-range-thumb{pointer-events:auto;width:18px;height:18px;border-width:6px}
+  .sl .lock{min-height:40px}
+}
+.cols td{vertical-align:middle}.cols .row{flex-wrap:nowrap}.cols .ctl select{width:122px}
+.split{display:grid;gap:4px;width:100%;min-width:150px;min-height:44px;align-content:center;padding:0;text-align:left}
+.mix{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}.split:hover .mix{box-shadow:0 0 0 2px var(--soft)}
+.cols .more td{border-top:0;padding:4px 10px 18px}.cols .more .sliders{max-width:640px;margin-top:8px}
+@media(max-width:900px){.cols .wide,.cols .more td{grid-column:1/-1}.cols .more{border-top:0;padding-top:0}.cols .wide::before,.cols .ctl::before,.cols .lk::before{content:none}.cols .lk{justify-self:end}.cols .more td::before{content:none}}
