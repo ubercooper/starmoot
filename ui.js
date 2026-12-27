@@ -179,6 +179,9 @@
   }
   function load(g) {
     G = g; G.battles = G.battles || [];
+    // Games from before 27 December 2026 used other names for the guarded world and its guardian
+    for (const x of G.stars) if (x.cradle && x.name === 'The Cradle') x.name = 'Starmoot';
+    for (const n of [...(G.news || []), ...(G.log || [])]) if (typeof n.text === 'string') n.text = n.text.replace(/\bWarden\b/g, 'Mootkeeper').replace(/The Cradle/g, 'Starmoot');
     Object.assign(U, { sel: me().home, fleet: null, mode: null, screen: null, talk: null });
     hideEnding(); $('start').hidden = true; $('game').hidden = false; bg = null;
     if (!G.stars[U.sel]) U.sel = 0;
@@ -394,13 +397,13 @@
   function starPanel(s) {
     const e = me(), known = e.explored[s.id], own = s.owner === e.id, o = s.owner >= 0 ? G.empires[s.owner] : null, met = o && (own || e.contact[o.id]);
     const head = (sub, planet) => `<div class="hero">${planet ? `<canvas data-planet="${s.biome},${s.look},${met ? Math.round(s.pop) : 0}"></canvas>` : ''}<button class="x" data-x aria-label="Close">×</button><div class="t"><h2>${esc(nm(s))}</h2><p>${sub}</p></div></div>`;
-    if (!known) return head(s.guarded ? 'Something is guarding this star' : 'Unexplored', false) + `<div class="body"><p>${s.guarded ? 'No scout has returned with a clear picture. Old legends speak of a perfect world and the Warden that keeps it.' : `Send any ship here to survey the planet. It is ${E.rangeTo(G, e, s).toFixed(1)} parsecs from your nearest colony.`}</p>${met ? `<p>Claimed by the ${esc(o.name)}.</p>` : ''}${fleetsAt(s)}</div>`;
+    if (!known) return head(s.guarded ? 'Something is guarding this star' : 'Unexplored', false) + `<div class="body"><p>${s.guarded ? 'No scout has returned with a clear picture. Old legends speak of a perfect world and the Mootkeeper that guards it.' : `Send any ship here to survey the planet. It is ${E.rangeTo(G, e, s).toFixed(1)} parsecs from your nearest colony.`}</p>${met ? `<p>Claimed by the ${esc(o.name)}.</p>` : ''}${fleetsAt(s)}</div>`;
     const g = E.grade(e, s), can = E.canSettle(e, s), cap = E.maxPop(G, s, e);
     const sub = `${BIOMES[s.biome].name} world${met ? `, ${own ? 'yours' : esc(o.name)}` : ''}`;
     const extra = `<div class="chips">${chip(g)}<span class="chip">${MINERALS[s.min].name}</span>${s.artifact ? '<span class="chip">Ancient archives, research doubled</span>' : ''}${s.relic && s.owner < 0 ? '<span class="chip">Ruins to study</span>' : ''}</div>`;
     if (own) return head(sub, true) + `<div class="body">${extra}${colony(s)}${rallyBtn(s)}${fleetsAt(s)}</div>`;
     const others = G.empires.filter(x => x !== e && x.alive && e.contact[x.id]);
-    let txt = s.guarded ? 'The Warden destroys anything that comes close. You will need a real battle fleet.' : can ? `Holds ${cap}M ${SPECIES[e.sp].adj} colonists with your current technology.` : `Hostile to ${spName(e)}. You need ${envName(BIOMES[s.biome].hazard)} from life sciences to live here.`;
+    let txt = s.guarded ? 'The Mootkeeper destroys anything that comes close. You will need a real battle fleet.' : can ? `Holds ${cap}M ${SPECIES[e.sp].adj} colonists with your current technology.` : `Hostile to ${spName(e)}. You need ${envName(BIOMES[s.biome].hazard)} from life sciences to live here.`;
     let foreign = '';
     if (met) {
       const vis = seen(s);
@@ -455,7 +458,7 @@
     const where = s ? `At ${esc(s.name)}` : `Bound for ${own ? esc(G.stars[f.to].name) : 'parts unknown'}${own ? `, ${plural(E.eta(f, G.stars[f.to], f.speed), 'turn')}` : ''}`;
     let act = '';
     if (own && s) {
-      if (E.fleetStats(G, f).colony && s.owner < 0) act += E.canSettle(e, s) ? `<button class="btn go" data-settle="${f.id}">Settle ${esc(s.name)}, holds ${E.maxPop(G, s, e)}M</button>` : `<p class="small warn">${s.guarded ? 'The Warden will not let you land.' : `You cannot live on this ${BIOMES[s.biome].name.toLowerCase()} world yet.`}</p>`;
+      if (E.fleetStats(G, f).colony && s.owner < 0) act += E.canSettle(e, s) ? `<button class="btn go" data-settle="${f.id}">Settle ${esc(s.name)}, holds ${E.maxPop(G, s, e)}M</button>` : `<p class="small warn">${s.guarded ? 'The Mootkeeper will not let you land.' : `You cannot live on this ${BIOMES[s.biome].name.toLowerCase()} world yet.`}</p>`;
       if (s.owner >= 0 && E.atWar(G, s.owner, e.id)) act += `<div class="row"><span class="grow small">${f.hold ? 'Holding fire on the planet' : 'Bombarding the planet each turn'}</span><button class="btn" data-hold="${f.id}">${f.hold ? 'Bombard' : 'Hold fire'}</button></div>`;
       act += `<button class="btn bad" data-scrap="${f.id}">Scrap the selected ships</button>`;
     }
@@ -670,7 +673,7 @@
   function watch(b, after) {
     const S = b.e.map(i => (i >= 0 ? G.empires[i] : null)), meI = b.e.indexOf(G.human), won = b.winner === meI, foe = S[1 - meI];
     dialog(`<div class="row"><h2 class="grow">Battle of ${esc(G.stars[b.star].name)}</h2><button class="btn" data-skipb>Skip</button></div><canvas class="battle" id="bc"></canvas>
-      <div class="row" id="bres" style="visibility:hidden"><p class="grow"><b>${won ? 'Victory' : b.left === meI ? 'Your fleet withdrew' : 'Defeat'}</b> against ${foe ? 'the ' + esc(spName(foe)) : 'the Warden'}. You lost ${plural(b.lost[meI], 'ship')}${meI === 1 && b.basesLost ? ` and ${plural(b.basesLost, 'missile base')}` : ''}, they lost ${foe ? plural(b.lost[1 - meI], 'ship') + (meI === 0 && b.basesLost ? ` and ${plural(b.basesLost, 'missile base')}` : '') : b.lost[1 - meI] ? 'everything' : 'nothing'}.</p><button class="btn go" data-close>Continue</button></div>`, true, after);
+      <div class="row" id="bres" style="visibility:hidden"><p class="grow"><b>${won ? 'Victory' : b.left === meI ? 'Your fleet withdrew' : 'Defeat'}</b> against ${foe ? 'the ' + esc(spName(foe)) : 'the Mootkeeper'}. You lost ${plural(b.lost[meI], 'ship')}${meI === 1 && b.basesLost ? ` and ${plural(b.basesLost, 'missile base')}` : ''}, they lost ${foe ? plural(b.lost[1 - meI], 'ship') + (meI === 0 && b.basesLost ? ` and ${plural(b.basesLost, 'missile base')}` : '') : b.lost[1 - meI] ? 'everything' : 'nothing'}.</p><button class="btn go" data-close>Continue</button></div>`, true, after);
     const c = $('bc'), w = c.width = 1200, h = c.height = 600, g = c.getContext('2d');
     const sky = document.createElement('canvas'); sky.width = w; sky.height = h; const sg = sky.getContext('2d'); nebula(sg, w, h, (b.star + 3) * 91);
     if (b.biome) { const st = G.stars[b.star]; sg.drawImage(A.planet(b.biome, st.look, 420, 60), w - 330, 90, 520, 520); }
@@ -716,7 +719,7 @@
     const mine = v.A.e === G.human ? 0 : 1, S = [v.A, v.B], foe = S[1 - mine].e >= 0 ? G.empires[S[1 - mine].e] : null, stay = mine === 1 && v.B.planet;
     const side = (s, t) => `<div class="card" style="background:var(--wash);gap:6px"><h3>${t}</h3>${s.stacks.map(x => `<div class="row"><span class="grow">${x.planet ? 'Missile bases' : esc(x.name)}</span><b>${x.n}</b></div>`).join('')}<div class="row small soft"><span class="grow">Strength</span>${n0(s.stacks.reduce((a, x) => a + E.stackPower(x), 0))}</div></div>`;
     return new Promise(ok => {
-      dialog(`<h2>Battle at ${esc(v.star.name)}</h2><p>${mine ? `The ${esc(foe ? spName(foe) : 'Warden')} attack you.` : foe ? `You attack the ${esc(spName(foe))}.` : 'The Warden stirs.'}</p><div class="pair" style="grid-template-columns:repeat(2,minmax(0,1fr))">${side(S[mine], 'You')}${side(S[1 - mine], foe ? esc(spName(foe)) : 'The Warden')}</div>
+      dialog(`<h2>Battle at ${esc(v.star.name)}</h2><p>${mine ? `The ${esc(foe ? spName(foe) : 'Mootkeeper')} attack you.` : foe ? `You attack the ${esc(spName(foe))}.` : 'The Mootkeeper stirs.'}</p><div class="pair" style="grid-template-columns:repeat(2,minmax(0,1fr))">${side(S[mine], 'You')}${side(S[1 - mine], foe ? esc(spName(foe)) : 'The Mootkeeper')}</div>
         <div class="row"><button class="btn go" data-fight="tac">Take command</button><button class="btn" data-fight="auto">Fight automatically</button>${stay ? '' : '<button class="btn" data-fight="run">Retreat</button>'}</div>`);
       $('modal').onfight = async how => {
         closeDialog();
