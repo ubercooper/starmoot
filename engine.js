@@ -340,6 +340,7 @@
       if (star.keepClean && star.sl[3] < eco) setSlider(star, 3, Math.min(100, eco));
       return;
     }
+    if (e.id === G.human && !G.sim) { manage(G, star, net, eco); return; }
     const f = fx(e), focus = star.focus || 'balanced';
     const sl = [0, 0, 0, Math.min(100, eco), 0];
     let left = 100 - sl[3];
@@ -356,6 +357,38 @@
     if (facGap > 0) take(2, Math.min(left * (focus === 'research' ? .5 : .9), facGap / net * 100));
     if (canTerra && ready) take(3, left * (focus === 'growth' ? .7 : .3));
     if (focus === 'growth' && star.pop < cap * .97) take(3, left * .6);
+    sl[4] += left;
+    star.sl = sl;
+  }
+  // Auto manage for the player's colonies, in a fixed order: a clean planet, terraforming, factories, and then
+  // whatever the colony favours. Computer empires keep the governor above, which their balance is tuned to.
+  function manage(G, star, net, eco) {
+    const e = G.empires[star.owner], f = fx(e), focus = star.focus || 'balanced', mult = MINERALS[star.min].mult;
+    const sl = [0, 0, 0, Math.min(100, eco), 0];
+    let left = 100 - sl[3];
+    const take = (i, pct) => { const v = Math.max(0, Math.min(left, Math.ceil(pct))); sl[i] += v; left -= v; };
+    const pctOf = pp => net > 0 ? pp / net * 100 : 0;
+    // Terraforming: a quarter of the rest, or half under Growth, and never more than finishing it costs
+    const terra = f.terra - (star.terra || 0);
+    if (terra > 0) take(3, Math.min(left * (focus === 'growth' ? .5 : .25), pctOf(terra * 5)));
+    // Ships and Defence are urgent wishes, so they share with industry instead of waiting for it
+    const wantBases = focus === 'defence' ? 20 : star.threat ? 6 : 2;
+    const guard = star.shield < f.pshield || star.bases < wantBases, ships = star.build != null;
+    if (focus === 'ships' && ships) take(0, left * .5);
+    if (focus === 'defence' && guard) take(1, left * .5);
+    else if (star.threat && guard) take(1, left * .15);
+    take(4, left * (focus === 'research' ? .25 : .1)); // research never stops entirely
+    // Industry until every factory the people can staff is built, with the clean-up the new ones need
+    const want = Math.min(maxFactories(G, star), Math.round((star.pop * 1.15 + 5) * f.controls)), gap = Math.max(0, want - star.fac);
+    if (gap > 0) {
+      const mess = SPECIES[e.sp].m.clean ? 0 : f.waste * .9 / f.eco * .8 * mult / f.factory; // clean-up per point of industry
+      const ind = Math.min(left / (1 + mess), pctOf(gap * f.factory / mult));
+      take(3, ind * mess); take(2, ind);
+    }
+    // The rest goes where the colony's focus says
+    if (focus === 'growth' && star.pop < maxPop(G, star) * .97) take(3, left * .6);
+    if (ships) take(0, left * { balanced: .45, ships: .9 }[focus] || 0);
+    if (guard) take(1, left * { balanced: .15, defence: .8 }[focus] || 0);
     sl[4] += left;
     star.sl = sl;
   }
@@ -673,7 +706,7 @@
   function clearColony(star) { Object.assign(star, { owner: -1, pop: 0, fac: 0, bases: 0, shield: 0, shieldPaid: 0, basePaid: 0, waste: 0, build: null, yard: 0, boost: 0, leaving: 0, quota: 0, threat: false }); }
   function newColony(star, owner, pop) {
     Object.assign(star, { owner, pop, fac: 0, bases: 0, shield: 0, shieldPaid: 0, basePaid: 0, waste: 0, terra: star.terra || 0, build: null, yard: 0, boost: 0, leaving: 0, quota: 0,
-      sl: [0, 0, 100, 0, 0], lock: [0, 0, 0, 0, 0], auto: true, keepClean: true, focus: 'balanced', threat: false });
+      sl: [0, 0, 100, 0, 0], lock: [0, 0, 0, 0, 0], auto: true, keepClean: true, focus: 'balanced', held: false, threat: false });
   }
   function colonize(G, fleet) {
     const star = G.stars[fleet.at], e = G.empires[fleet.owner];

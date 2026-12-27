@@ -63,7 +63,7 @@ select,input[type=number]{min-height:44px;border:1.5px solid var(--line);border-
 button.alert:hover{background:var(--hot2)}.alert b{display:block;font-size:18px;line-height:1.25}.alert span span{display:block}.alert .btn{margin-top:10px;color:var(--ink)}
 .alerts .alert{box-shadow:0 8px 24px #0008;animation:warn .35s cubic-bezier(.2,.7,.2,1)}
 @keyframes warn{from{opacity:0;transform:translateY(-10px)}}
-.more{min-height:40px;padding:0 14px;border-radius:10px;font-weight:700;font-size:14px;background:#fff;color:var(--ink)}.more.hot{color:var(--hot2)}.newsbtn{display:none}
+.pill{min-height:40px;padding:0 14px;border-radius:10px;font-weight:700;font-size:14px;background:#fff;color:var(--ink)}.pill.hot{color:var(--hot2)}.newsbtn{display:none}
 .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;margin-left:6px;border-radius:10px;background:#d92f17;color:#fff;font-style:normal;font-size:13px;font-weight:700}
 .paper{display:grid;gap:6px}.paper button{text-align:left;background:var(--wash);border-radius:10px;padding:10px 12px 10px 30px;position:relative;font-size:15px;line-height:1.35}.paper .major{font-weight:600}
 .paper button:hover{background:#e9e6ef}.paper button::before{content:"";position:absolute;left:12px;top:16px;width:8px;height:8px;border-radius:50%;background:var(--c,#8d879b)}
@@ -207,3 +207,24 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 /* Species ranking */
 .rank ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}.rank li{display:grid;grid-template-columns:28px 56px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border-radius:12px}
 .rank li>div{display:grid;gap:4px}.rank .me{background:var(--wash)}.rank .pos{font-size:22px;text-align:center}.rank .meter{height:10px}
+
+/* Colony controls */
+.ctrls{display:grid;gap:10px}.sliders{display:grid;gap:4px}
+.switch{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0;font-weight:700;font-size:16px}
+.switch i{flex:none;width:46px;height:28px;border-radius:14px;background:#a49eb0;position:relative;transition:background .15s}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch[aria-checked=true] i{background:var(--good)}.switch[aria-checked=true] i::after{transform:translateX(18px)}
+.hold{display:inline-flex;align-items:center;gap:7px;padding:0 13px}.hold[aria-pressed=true]{background:var(--ink);color:#fff}.hold[aria-pressed=true]:hover:not(:disabled){background:#3a3248}
+.sl input{touch-action:pan-y}.sl input:disabled{cursor:default}
+.sl input:disabled::-webkit-slider-thumb{visibility:hidden}.sl input:disabled::-moz-range-thumb{visibility:hidden}
+.sl .lock:disabled{opacity:1}
+/* On touch screens only the handle moves a slider, so scrolling past or tapping the track changes nothing */
+@media(pointer:coarse){
+  .sl input{pointer-events:none}.sl input:not(:disabled)::-webkit-slider-thumb{pointer-events:auto;width:30px;height:30px;border-width:8px;margin-top:-11px}.sl input:not(:disabled)::-moz-range-thumb{pointer-events:auto;width:18px;height:18px;border-width:6px}
+  .sl .lock{min-height:40px}
+}
+.cols td{vertical-align:middle}.cols .row{flex-wrap:nowrap}.cols .ctl select{width:122px}
+.split{display:grid;gap:4px;width:100%;min-width:150px;min-height:44px;align-content:center;padding:0;text-align:left}
+.mix{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}.split:hover .mix{box-shadow:0 0 0 2px var(--soft)}
+.cols .more td{border-top:0;padding:4px 10px 18px}.cols .more .sliders{max-width:640px;margin-top:8px}
+@media(max-width:900px){.cols .wide,.cols .more td{grid-column:1/-1}.cols .more{border-top:0;padding-top:0}.cols .wide::before,.cols .ctl::before,.cols .lk::before{content:none}.cols .lk{justify-self:end}.cols .more td::before{content:none}}

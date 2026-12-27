@@ -185,6 +185,7 @@
     Object.assign(U, { sel: me().home, fleet: null, mode: null, screen: null, talk: null, report: null });
     hideEnding(); $('start').hidden = true; $('game').hidden = false; bg = null;
     if (!G.stars[U.sel]) U.sel = 0;
+    if (!G.over) govern();
     size(); refresh(); fit();
     const hs = G.stars[me().home]; if (U.cam.z < 34) { U.cam = { x: hs.x, y: hs.y, z: 40 }; hold(); }
     if (G.over) gameOver(); else queue = G.pending.slice(), next();
@@ -192,7 +193,7 @@
   function help(first) {
     dialog(`<h2>${first ? 'Your first turns' : 'How to play'}</h2>
       <p><b>Expand.</b> Click your colony ship, then a star in range. When it arrives, press Settle. Check how well the planet suits your species first.</p>
-      <p><b>Produce.</b> Each colony splits its output between ships, defence, industry, ecology and research. Pick a focus and the governor sets the sliders, or move them yourself.</p>
+      <p><b>Produce.</b> Each colony splits its output between ships, defence, industry, ecology and research. Auto manage keeps the planet clean, terraforms and builds factories, then follows the focus you pick. Turn it off to set the ratios yourself, and lock a colony to prevent accidental changes.</p>
       <p><b>Research.</b> Six sciences run at once. No empire sees the whole tree, so trade, steal or capture what you are missing.</p>
       <p><b>Talk.</b> Trade first, then treaties. Relations drift with what you do, and betrayal is remembered.</p>
       <p><b>Fight.</b> Before a battle you can take command on a 3D grid with three altitudes. Use asteroids for cover, and strike from behind, where shields count half. Or let it play out automatically.</p>
@@ -354,7 +355,9 @@
 
   // ---------- Frame ----------
   const NAV = [['colonies', 'Colonies'], ['research', 'Research'], ['ships', 'Ships'], ['diplomacy', 'Diplomacy']];
-  function changed() { save(); refresh(); }
+  // Set the ratios the coming turn will use, so taxes, orders and moved sliders never show a stale split
+  function govern() { const up = E.upkeep(G, me()); for (const s of G.stars) if (s.owner === G.human) E.governor(G, s, up); }
+  function changed() { if (!G.over) govern(); save(); refresh(); }
   function refresh() {
     const act = document.activeElement, keep = act && act.id && act.closest('#panel,#screen') ? act.id : null;
     const e = me(), up = E.upkeep(G, e);
@@ -396,7 +399,7 @@
     const el = $('alerts'), T = U.threats, max = W > 900 ? 3 : 1; el.hidden = !!U.screen || (!T.length && !G.news.length);
     if (el.hidden) { el.innerHTML = ''; return; }
     el.innerHTML = T.slice(0, max).map(t => { const x = threatText(t); return `<button class="alert" data-look="${t.star}">${SIGN}<span><b>${esc(x.title)}</b><span>${esc(x.them)}</span></span></button>`; }).join('')
-      + `<div class="row">${T.length > max ? `<button class="more hot" data-report>All ${T.length} warnings</button>` : ''}${G.news.length ? `<button class="more newsbtn" data-report>${plural(G.news.length, 'report')}</button>` : ''}</div>`;
+      + `<div class="row">${T.length > max ? `<button class="pill hot" data-report>All ${T.length} warnings</button>` : ''}${G.news.length ? `<button class="pill newsbtn" data-report>${plural(G.news.length, 'report')}</button>` : ''}</div>`;
   }
   // Everything that happened this turn. It opens by itself when something needs the player.
   function report() {
@@ -449,7 +452,7 @@
     const sub = `${BIOMES[s.biome].name} world${met ? `, ${own ? 'yours' : esc(o.name)}` : ''}`;
     const extra = `<div class="chips">${chip(g)}<span class="chip">${MINERALS[s.min].name}</span>${s.artifact ? '<span class="chip">Ancient archives, research doubled</span>' : ''}${s.relic && s.owner < 0 ? '<span class="chip">Ruins to study</span>' : ''}</div>`;
     const t = own && U.threats.find(q => q.star === s.id), tx = t && threatText(t);
-    const danger = t ? `<div class="alert">${SIGN}<span><b>${esc(tx.title)}</b><span>${esc(tx.them)} ${esc(tx.you)}</span>${s.auto && s.focus === 'defence' ? '' : '<button class="btn" data-focus="defence">Focus on defence</button>'}</span></div>` : '';
+    const danger = t ? `<div class="alert" data-col="${s.id}">${SIGN}<span><b>${esc(tx.title)}</b><span>${esc(tx.them)} ${esc(tx.you)}</span>${s.held || (s.auto && s.focus === 'defence') ? '' : '<button class="btn" data-focus="defence">Focus on defence</button>'}</span></div>` : '';
     if (own) return head(sub, true) + `<div class="body">${danger}${extra}${colony(s)}${rallyBtn(s)}${fleetsAt(s)}</div>`;
     const others = G.empires.filter(x => x !== e && x.alive && e.contact[x.id]);
     let txt = s.guarded ? 'The Mootkeeper destroys anything that comes close. You will need a real battle fleet.' : can ? `Holds ${cap}M ${SPECIES[e.sp].adj} colonists with your current technology.` : `Hostile to ${spName(e)}. You need ${envName(BIOMES[s.biome].hazard)} from life sciences to live here.`;
@@ -480,8 +483,53 @@
       !d ? (q.ship > .5 ? 'No design chosen, goes to the treasury' : 'Shipyard idle') : q.ship < .5 ? `${esc(d.name)} waits${s.auto && s.focus !== 'ships' ? ' for more factories' : ''}` : q.ship / d.s.cost >= 1.5 ? `${(q.ship / d.s.cost).toFixed(1)} × ${esc(d.name)} a turn` : `${esc(d.name)} in ${plural(Math.max(1, turns), 'turn')}`,
       q.def < .5 ? 'None' : s.shield < f.pshield ? 'Raising the planetary shield' : q.def >= E.BASE_COST ? `${(q.def / E.BASE_COST).toFixed(1)} missile bases a turn` : `Missile base in ${plural(Math.ceil((E.BASE_COST - (s.basePaid || 0)) / q.def), 'turn')}`,
       q.ind < .5 ? 'None' : left < 1 ? 'Factories full, goes to the treasury' : `+${Math.min(left, q.facs).toFixed(1)} factories a turn`,
-      !q.cleanOk ? '<span class="warn">Pollution is building up</span>' : q.ecoExtra > .6 ? ((s.terra || 0) < f.terra ? 'Clean, and terraforming' : s.pop < cap - .5 ? `Clean, +${(q.ecoExtra / f.clone).toFixed(1)}M settlers` : 'Clean, rest goes to the treasury') : 'Clean',
+      !q.cleanOk ? '<span class="warn">Pollution is building up</span>' : q.ecoExtra > .6 ? ((s.terra || 0) < f.terra ? 'Clean, and terraforming' : s.pop < cap - .5 && q.ecoExtra / f.clone >= .05 ? `Clean, +${(q.ecoExtra / f.clone).toFixed(1)}M settlers` : s.auto ? 'Clean' : 'Clean, rest goes to the treasury') : 'Clean',
       `${n0(q.rp)} research`];
+  }
+  // Colony controls, shared by the side panel (p) and the Colonies screen (c)
+  const PADLOCK = shut => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" fill="${shut ? 'currentColor' : 'none'}"/><path d="${shut ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V7a4 4 0 0 1 7.600-1.700'}"/></svg>`;
+  const autoSwitch = (s, at, text) => `<button class="switch" role="switch" id="${at}au${s.id}" data-manage aria-checked="${!!s.auto}" aria-label="Auto manage ${esc(s.name)}" ${s.held ? 'disabled' : ''}><i></i>${text}</button>`;
+  const lockButton = (s, at) => `<button class="btn hold" id="${at}hd${s.id}" data-held aria-pressed="${!!s.held}" aria-label="Lock the settings of ${esc(s.name)}">${PADLOCK(s.held)}<span>${s.held ? 'Locked' : 'Lock'}</span></button>`;
+  function controls(s) {
+    return `<div class="ctrls" data-col="${s.id}"><div class="row"><span class="grow">${autoSwitch(s, 'p', 'Auto manage')}</span>${lockButton(s, 'p')}</div>
+      ${s.auto ? `<div class="seg" role="group" aria-label="Focus">${Object.keys(FOCUS).map(k => `<button data-focus="${k}" aria-pressed="${s.focus === k}" ${s.held ? 'disabled' : ''}>${FOCUS[k]}</button>`).join('')}</div>` : ''}
+      <p class="small soft">${s.auto ? `Clean planet first, then terraforming, then factories until they are full. The rest goes to the focus.${s.held ? ' Locked against changes.' : ''}` : s.held ? 'Your ratios are locked. Ecology can still rise to keep the planet clean.' : 'You set the ratios. Drag a handle to change one, tap a percentage to pin it. Lock when done.'}</p></div>`;
+  }
+  function sliders(s, at, out) {
+    const off = s.auto || s.held ? 'disabled' : '';
+    return `<div class="sliders" data-col="${s.id}">${SL.map(([t, c], i) => `<div class="sl" style="--c:${c}"><b>${t}</b><input type="range" id="${at}sl${i}" data-sl="${i}" min="0" max="100" value="${s.sl[i]}" style="--p:${s.sl[i]}%" aria-label="${t}" ${off}><button class="lock" data-lock="${i}" aria-pressed="${!s.auto && !!(s.lock && s.lock[i])}" aria-label="Pin ${t} at ${s.sl[i]}%" ${off}>${s.sl[i]}%</button><span class="o">${out[i]}</span></div>`).join('')}</div>`;
+  }
+  function setFocus(s, k) {
+    s.auto = true; s.focus = k; s.lock = [0, 0, 0, 0, 0];
+    if (k === 'ships' && s.build == null) { const w = E.activeDesigns(me()).filter(x => x.s.fire).pop(); if (w) s.build = w.id; }
+    E.governor(G, s);
+  }
+  const colOf = el => { const c = el.closest('[data-col]'), s = c && G.stars[+c.dataset.col]; return s && s.owner === G.human ? s : null; };
+  // Returns true when the button was one of the colony controls
+  function colonyClick(b) {
+    const d = b.dataset, s = colOf(b); if (!s) return false;
+    if ('held' in d) { s.held = !s.held; changed(); return true; }
+    if (!('manage' in d || d.focus || d.lock)) return false;
+    if (s.held) return true;
+    if ('manage' in d) { if (s.auto) s.auto = false; else setFocus(s, s.focus || 'balanced'); }
+    else if (d.focus) setFocus(s, d.focus);
+    else if (!s.auto) { s.lock = s.lock || [0, 0, 0, 0, 0]; s.lock[d.lock] = s.lock[d.lock] ? 0 : 1; }
+    changed(); return true;
+  }
+  function slide(t) {
+    const s = colOf(t); if (!s) return;
+    if (!s.auto && !s.held) E.setSlider(s, +t.dataset.sl, +t.value);
+    const out = outcomes(s, E.forecast(G, s));
+    t.closest('.sliders').querySelectorAll('.sl').forEach((row, i) => {
+      const q = row.querySelector('input'); if (q !== t || +q.value !== s.sl[i]) q.value = s.sl[i];
+      q.style.setProperty('--p', s.sl[i] + '%'); row.querySelector('.lock').textContent = s.sl[i] + '%'; row.querySelector('.o').innerHTML = out[i];
+    });
+  }
+  // A finger that turns out to be scrolling cancels its press. Put the ratios back as they were.
+  let held = null;
+  function slideGuard(el) {
+    el.addEventListener('pointerdown', e => { const s = e.target.dataset.sl != null && colOf(e.target); held = s ? { s, sl: s.sl.slice() } : null; });
+    el.addEventListener('pointercancel', () => { if (held) { held.s.sl = held.sl; held = null; changed(); } });
   }
   function colony(s) {
     const e = me(), q = E.forecast(G, s), cap = E.maxPop(G, s), mf = E.maxFactories(G, s), out = outcomes(s, q), gr = E.growthOf(G, s), work = Math.min(mf, s.pop * E.fx(e).controls);
@@ -490,9 +538,7 @@
       <div><b>${n0(s.fac)}</b><span>${s.fac > work + 1 ? `${n0(work)} staffed` : `of ${mf} factories`}</span><div class="meter" style="--c:#d0812a"><i style="width:${Math.min(100, s.fac / mf * 100)}%"></i></div></div>
       <div><b>${n0(q.net)}</b><span>output</span></div></div>
       ${s.bases || s.shield ? `<p class="small soft">${plural(s.bases, 'missile base')}${s.shield ? `, planetary shield absorbs ${s.shield}` : ''}</p>` : ''}
-      <div><div class="seg" role="group" aria-label="Focus">${Object.keys(FOCUS).map(k => `<button data-focus="${k}" aria-pressed="${s.auto && s.focus === k}">${FOCUS[k]}</button>`).join('')}</div>
-      <p class="small soft" style="margin-top:6px">${s.auto ? 'The governor sets the sliders. Move one to take over.' : 'You set the sliders. Pick a focus to hand them back. Tap a percentage to lock it.'}</p></div>
-      <div style="display:grid;gap:4px">${SL.map(([t, c], i) => `<div class="sl" style="--c:${c}"><b>${t}</b><input type="range" id="sl${i}" data-sl="${i}" min="0" max="100" value="${s.sl[i]}" style="--p:${s.sl[i]}%" aria-label="${t}"><button class="lock" data-lock="${i}" aria-pressed="${!!(s.lock && s.lock[i])}" title="Lock">${s.sl[i]}%</button><span class="o" id="o${i}">${out[i]}</span></div>`).join('')}</div>
+      ${controls(s)}${sliders(s, 'p', out)}
       <div class="fold"><h3>Shipyard</h3><div class="row"><select id="build" class="grow" aria-label="Ship to build"><option value="">Build nothing</option>${E.activeDesigns(e).map(d => `<option value="${d.id}" ${s.build === d.id ? 'selected' : ''}>${esc(d.name)}, ${d.s.cost}</option>`).join('')}</select>
         <select id="quota" aria-label="How many">${[0, 1, 2, 3, 5, 10, 25].map(n => `<option value="${n}" ${(s.quota || 0) === n ? 'selected' : ''}>${n ? n : 'No limit'}</option>`).join('')}${s.quota && ![1, 2, 3, 5, 10, 25].includes(s.quota) ? `<option selected value="${s.quota}">${s.quota}</option>` : ''}</select></div>${rallyPick(s)}
         ${rush.length ? `<div class="row"><span class="grow small">Boost output from the treasury${s.boost ? ` (${n0(s.boost)} waiting)` : ''}</span>${rush.map(v => `<button class="btn" data-rush="${v}">+${v}</button>`).join('')}</div>` : ''}</div>
@@ -528,10 +574,17 @@
   }
   function colonies() {
     const e = me(), own = G.stars.filter(s => s.owner === e.id).sort((a, b) => b.pop - a.pop), up = E.upkeep(G, e);
-    const td = (l, v, r) => `<td data-l="${l}" class="${r ? 'r' : ''}">${v}</td>`;
+    const td = (l, v, r) => `<td data-l="${l}" class="${r ? 'r' : ''}">${v}</td>`, manual = own.some(s => !s.auto && !s.held), open = own.some(s => !s.held);
     return `<div class="head"><h2>${own.length === 1 ? '1 colony' : own.length + ' colonies'}</h2><div class="row"><span>Tax for the treasury</span><div class="seg">${[0, 5, 10, 20].map(t => `<button data-tax="${t}" aria-pressed="${e.tax === t}">${t}%</button>`).join('')}</div></div></div>
-      <div class="card"><div class="scroll"><table class="stack"><thead><tr><th>World</th><th>Terrain</th><th class="r">People</th><th class="r">Factories</th><th class="r">Output</th><th class="r">Research</th><th>Building</th><th>Focus</th></tr></thead><tbody>
-      ${own.map(s => { const q = E.forecast(G, s, up); return `<tr><td><button class="link" data-goto="${s.id}">${esc(s.name)}</button></td>${td('Terrain', BIOMES[s.biome].name + ', ' + GRADES[E.grade(e, s)].name.toLowerCase())}${td('People', `${n0(s.pop)} of ${E.maxPop(G, s)}M`, 1)}${td('Factories', `${n0(s.fac)} of ${E.maxFactories(G, s)}`, 1)}${td('Output', n0(q.net), 1)}${td('Research', n0(q.rp), 1)}${td('Building', s.build != null ? esc(e.designs[s.build].name) : 'Nothing')}<td><select data-f="${s.id}" id="fc${s.id}" aria-label="Focus for ${esc(s.name)}">${s.auto ? '' : '<option selected value="">Your sliders</option>'}${Object.keys(FOCUS).map(k => `<option value="${k}" ${s.auto && s.focus === k ? 'selected' : ''}>${FOCUS[k]}</option>`).join('')}</select></td></tr>`; }).join('')}</tbody></table></div></div>
+      <div class="card"><div class="row"><p class="grow small soft">Auto manage keeps the planet clean, then terraforms, then builds factories until they are full. The rest goes to the focus. Tap a split to see or change the ratios.</p>
+      <button class="btn" data-allauto ${manual ? '' : 'disabled'}>Auto manage all</button><button class="btn" data-allheld="${open ? 1 : ''}">${open ? 'Lock all' : 'Unlock all'}</button></div>
+      <div class="scroll"><table class="stack cols"><thead><tr><th>World</th><th class="r">People</th><th class="r">Factories</th><th class="r">Output</th><th class="r">Research</th><th>Building</th><th>Split</th><th>Auto manage and focus</th><th>Lock</th></tr></thead>${own.map(s => {
+        const q = E.forecast(G, s, up), show = U.split === s.id;
+        const most = s.sl.map((v, i) => [v, i]).filter(x => x[0]).sort((x, y) => y[0] - x[0]).slice(0, 2).map(([v, i], n) => `${n ? SL[i][0].toLowerCase() : SL[i][0]} ${v}%`).join(', ');
+        return `<tbody data-col="${s.id}"><tr><td><button class="link" data-goto="${s.id}">${esc(s.name)}</button><div class="small soft">${BIOMES[s.biome].name}, ${GRADES[E.grade(e, s)].name.toLowerCase()}</div></td>${td('People', `${n0(s.pop)} of ${E.maxPop(G, s)}M`, 1)}${td('Factories', `${n0(s.fac)} of ${E.maxFactories(G, s)}`, 1)}${td('Output', n0(q.net), 1)}${td('Research', n0(q.rp), 1)}${td('Building', s.build != null ? esc(e.designs[s.build].name) : 'Nothing')}
+          <td class="wide"><button class="split" id="sp${s.id}" data-split="${s.id}" aria-expanded="${show}" aria-label="Ratios for ${esc(s.name)}: ${most}"><span class="mix">${s.sl.map((v, i) => v ? `<i style="flex:${v};background:${SL[i][1]}"></i>` : '').join('')}</span><span class="small">${most}${q.cleanOk ? '' : ', <span class="warn">polluted</span>'}</span></button></td>
+          <td class="ctl"><div class="row">${autoSwitch(s, 'c', '')}${s.auto ? `<select data-f="${s.id}" id="fc${s.id}" aria-label="Focus for ${esc(s.name)}" ${s.held ? 'disabled' : ''}>${Object.keys(FOCUS).map(k => `<option value="${k}" ${s.focus === k ? 'selected' : ''}>${FOCUS[k]}</option>`).join('')}</select>` : '<span class="small soft">Your ratios</span>'}</div></td><td class="lk">${lockButton(s, 'c')}</td></tr>
+          ${show ? `<tr class="more"><td colspan="9">${s.held ? '<p class="small soft">Locked. Unlock this colony to change it.</p>' : s.auto ? '<p class="small soft">Set by auto manage. Turn it off to move these yourself.</p>' : '<p class="small soft">Drag a handle to change a ratio. Tap a percentage to pin it.</p>'}${sliders(s, 'c', outcomes(s, q))}</td></tr>` : ''}</tbody>`; }).join('')}</table></div></div>
       <p class="soft">Ships cost ${n0(up.ships)} and missile bases ${n0(up.bases)} a turn, taken from every colony in proportion. That is ${Math.round(up.rate * 100)}% of your output.</p>`;
   }
   function rpNow() { const up = E.upkeep(G, me()); return G.stars.reduce((t, s) => t + (s.owner === G.human ? E.forecast(G, s, up).rp : 0), 0); }
@@ -814,6 +867,7 @@
     $('panel').addEventListener('click', panelClick); $('panel').addEventListener('input', panelInput); $('panel').addEventListener('change', panelChange);
     $('panel').addEventListener('focusin', e => { if (e.target.dataset.n) e.target.select(); }); $('panel').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.n) e.target.blur(); });
     $('screen').addEventListener('click', screenClick); $('screen').addEventListener('input', screenInput); $('screen').addEventListener('change', screenChange);
+    slideGuard($('panel')); slideGuard($('screen'));
     $('modal').addEventListener('click', modalClick);
     $('modal').addEventListener('input', e => { const k = e.target.dataset.vol; if (!k) return; SND.volume(k, e.target.value / 100); e.target.style.setProperty('--p', e.target.value + '%'); if (k === 'fx') fx('ok'); });
     $('ending').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('look' in b.dataset) { hideEnding(); refresh(); $('endTurn').focus({ preventScroll: true }); } else if ('new' in b.dataset) { save(true); startScreen(); } };
@@ -840,8 +894,7 @@
   function panelClick(ev) {
     const b = ev.target.closest('button'); if (!b) return; const d = b.dataset, s = U.sel != null ? G.stars[U.sel] : null, f = curFleet();
     if ('x' in d) { U.sel = null; U.fleet = null; U.mode = null; return refresh(); }
-    if (d.focus) { s.auto = true; s.focus = d.focus; if (d.focus === 'ships' && s.build == null) { const w = E.activeDesigns(me()).filter(x => x.s.fire).pop(); if (w) s.build = w.id; } s.lock = [0, 0, 0, 0, 0]; E.governor(G, s); return changed(); }
-    if (d.lock) { s.auto = false; s.lock = s.lock || [0, 0, 0, 0, 0]; s.lock[d.lock] = s.lock[d.lock] ? 0 : 1; return changed(); }
+    if (colonyClick(b)) return;
     if (d.rush) { const v = Math.min(+d.rush, me().treasury); me().treasury -= v; s.boost = (s.boost || 0) + v; return changed(); }
     if ('troops' in d) { U.troops = +$('troops').value; U.mode = 'troops'; return refresh(); }
     if (d.fleet) return selectFleet(G.fleets.find(x => x.id === +d.fleet));
@@ -861,21 +914,23 @@
     const t = ev.target, s = G.stars[U.sel];
     // Typed numbers update in place: redrawing the panel would swallow the next tap
     if (t.dataset.n) { const f = curFleet(); if (!f) return; U.count[t.dataset.n] = E.clamp(Math.floor(+t.value) || 0, 0, f.ships[t.dataset.n]); $('ffacts').innerHTML = fleetFacts(E.fleetStats(G, { owner: f.owner, ships: U.count }), true); draw(); return; }
-    if (t.dataset.sl != null) {
-      s.auto = false; E.setSlider(s, +t.dataset.sl, +t.value); const out = outcomes(s, E.forecast(G, s));
-      for (let i = 0; i < 5; i++) { const q = $('sl' + i); if (i !== +t.dataset.sl) q.value = s.sl[i]; q.style.setProperty('--p', s.sl[i] + '%'); q.nextElementSibling.textContent = s.sl[i] + '%'; $('o' + i).innerHTML = out[i]; }
-    } else if (t.id === 'troops') { t.style.setProperty('--p', (t.value - 1) / Math.max(1, t.max - 1) * 100 + '%'); $('troopsN').innerHTML = `<b>${+t.value}M</b>`; }
+    if (t.dataset.sl != null) slide(t);
+    else if (t.id === 'troops') { t.style.setProperty('--p', (t.value - 1) / Math.max(1, t.max - 1) * 100 + '%'); $('troopsN').innerHTML = `<b>${+t.value}M</b>`; }
   }
   function panelChange(ev) {
     const t = ev.target, s = G.stars[U.sel];
     if (t.dataset.n) { t.value = U.count[t.dataset.n] || 0; return; }
     if (t.dataset.sl != null) return changed();
-    if (t.id === 'build') { s.build = t.value === '' ? null : +t.value; if (s.auto) E.governor(G, s); else if (s.build != null && s.sl[0] < 5) E.setSlider(s, 0, 30); changed(); }
+    if (t.id === 'build') { s.build = t.value === '' ? null : +t.value; if (s.auto) E.governor(G, s); else if (!s.held && s.build != null && s.sl[0] < 5) E.setSlider(s, 0, 30); changed(); }
     if (t.id === 'rally') { if (t.value === '') delete s.rally; else s.rally = +t.value; changed(); }
     if (t.id === 'quota') { s.quota = +t.value; changed(); }
   }
   function screenClick(ev) {
     const b = ev.target.closest('button'); if (!b) return; const d = b.dataset, e = me(), o = U.talk != null ? G.empires[U.talk] : null, dr = U.draft;
+    if (colonyClick(b)) return;
+    if (d.split) { U.split = U.split === +d.split ? null : +d.split; return refresh(); }
+    if ('allauto' in d) { if (!d.sure) { b.dataset.sure = 1; b.textContent = 'Replace your ratios?'; return; } G.stars.forEach(s => { if (s.owner === e.id && !s.auto && !s.held) setFocus(s, s.focus || 'balanced'); }); return changed(); }
+    if (d.allheld != null) { G.stars.forEach(s => { if (s.owner === e.id) s.held = !!d.allheld; }); return changed(); }
     if (d.goto) { U.sel = +d.goto; U.fleet = null; return go('map'); }
     if (d.tax) { e.tax = +d.tax; return changed(); }
     if ('even' in d) { FIELD_IDS.forEach(f => { e.res[f].w = 1; }); return changed(); }
@@ -899,13 +954,14 @@
   }
   function screenInput(ev) {
     const t = ev.target, e = me();
+    if (t.dataset.sl != null) return slide(t);
     if (t.dataset.rw) { e.res[t.dataset.rw].w = +t.value; t.style.setProperty('--p', t.value * 25 + '%'); let sum = 0; FIELD_IDS.forEach(f => { if (!e.res[f].done) sum += e.res[f].w; }); FIELD_IDS.forEach(f => { const q = $('rp' + f); if (q) q.textContent = Math.round(sum ? e.res[f].w / sum * 100 : 17) + '%'; }); }
     if (t.id === 'dname') U.draft.name = t.value;
   }
   function screenChange(ev) {
     const t = ev.target, d = t.dataset, e = me();
-    if (d.rw) return changed();
-    if (d.f) { const s = G.stars[+d.f]; if (t.value) { s.auto = true; s.focus = t.value; if (t.value === 'ships' && s.build == null) { const w = E.activeDesigns(e).filter(x => x.s.fire).pop(); if (w) s.build = w.id; } E.governor(G, s); } return changed(); }
+    if (d.rw || d.sl != null) return changed();
+    if (d.f) { const s = G.stars[+d.f]; if (!s.held) setFocus(s, t.value); return changed(); }
     if (d.tech) { const r = e.res[d.tech]; if (r.tech !== t.value) { r.tech = t.value; r.prog *= .7; toast('Switching projects cost 30% of the progress.'); } return changed(); }
     if (d.d) { U.draft[d.d] = +t.value; return refresh(); }
     if (d.w != null) { const i = +d.w; while (U.draft.w.length <= i) U.draft.w.push(['', 0]); const had = U.draft.w[i][1]; U.draft.w[i] = [t.value, 0]; if (t.value) U.draft.w[i][1] = E.clamp(had || 1, 1, Math.max(1, E.roomFor(e, U.draft, i))); return refresh(); } // a bigger weapon takes the old one's place, as many as fit
