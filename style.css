@@ -208,6 +208,14 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 .rank ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}.rank li{display:grid;grid-template-columns:28px 56px minmax(0,1fr);gap:12px;align-items:center;padding:8px;border-radius:12px}
 .rank li>div{display:grid;gap:4px}.rank .me{background:var(--wash)}.rank .pos{font-size:22px;text-align:center}.rank .meter{height:10px}
 
+/* Tutorial */
+.coach{flex:none;display:flex;gap:10px 20px;align-items:center;background:var(--ink);color:#fff;padding:12px 16px;z-index:5}
+.ctext{flex:1;max-width:88ch}.ctext .small{color:#ffcf5a;font-size:13px;font-weight:600}.ctext h3+p{margin-top:2px}
+.cbtns{display:flex;gap:8px;margin-left:auto}.coach .btn:not(.go){background:#ffffff1f;color:#fff}.coach .btn:not(.go):hover{background:#ffffff38}
+.coached{outline:3px solid #f0a800;outline-offset:3px;border-radius:10px;box-shadow:0 0 0 8px #ffcf5a66}
+.nav .coached{outline-offset:-3px;box-shadow:none}
+.aim .hint{display:none}
+@media(max-width:900px){.coach{flex-direction:column;align-items:stretch;padding:8px 12px 10px;font-size:15px;line-height:1.35}.ctext .small{float:right;margin:2px 0 0 10px}.cbtns{margin:0}.cbtns [data-coach=next]{flex:1;order:3}}
 /* Colony controls */
 .ctrls{display:grid;gap:10px}.sliders{display:grid;gap:4px}
 .switch{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0;font-weight:700;font-size:16px}
@@ -228,3 +236,7 @@ summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weig
 .mix{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}.split:hover .mix{box-shadow:0 0 0 2px var(--soft)}
 .cols .more td{border-top:0;padding:4px 10px 18px}.cols .more .sliders{max-width:640px;margin-top:8px}
 @media(max-width:900px){.cols .wide,.cols .more td{grid-column:1/-1}.cols .more{border-top:0;padding-top:0}.cols .wide::before,.cols .ctl::before,.cols .lk::before{content:none}.cols .lk{justify-self:end}.cols .more td::before{content:none}}
+
+/* Tutorial on small screens: while a star is the target, the map gets most of the room */
+@media(max-width:900px){.aim .panel{height:26%}.aim.has-panel .end{bottom:calc(26% + 12px)}}
+@media(max-width:900px) and (max-height:500px){.coach{flex-direction:row;align-items:center;font-size:14px}.cbtns [data-coach=next]{flex:none}}

@@ -3,8 +3,8 @@
    A new version downloads only the files that changed, and takes over the next time the game is opened. */
 // STAMP
 const FILES = {
-  'index.html': '3fc4da9c3d46882a',
-  'style.css': '8b78a3585b17c8c2',
+  'index.html': '976b8709cfe5f6ff',
+  'style.css': 'db615e309bff1696',
   'fonts/fonts.css': 'e62ed968cf546c14',
   'fonts/schibsted-grotesk.woff2': '3d16eed58406f52a',
   'data.js': '1ccc67aea53f36e7',
@@ -16,7 +16,8 @@ const FILES = {
   'ending.js': 'b37d7980d3f49c40',
   'tactical.js': '07f96a20062143dc',
   'app.js': '30623dc12b898398',
-  'ui.js': 'a76698a387ac7af0',
+  'tutorial.js': 'db488f6d587941d4',
+  'ui.js': 'f1e7fc0dbf3b2644',
   'three.min.js': '9274bbcec8d96168',
   'music.mp3': '27aae87467df219b',
   'manifest.webmanifest': '5b35ce15c4f7391f',
