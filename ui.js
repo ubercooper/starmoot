@@ -133,7 +133,7 @@
       <div><h1>Starmoot</h1><p class="lead">Lead one species from a single world to rule of the galaxy, by treaty or by force.</p>
         ${sv ? `<p style="margin-top:18px"><button class="btn" id="cont">Continue as the ${esc(SPECIES[sv.G.empires[0].sp].name)}, turn ${sv.G.turn | 0}</button></p>` : ''}
         <p style="margin-top:${sv ? 8 : 18}px"><button class="btn" id="tutor">${practice() ? 'Continue the tutorial' : 'New here? Play the tutorial'}</button></p>
-        <p style="margin-top:8px"><button class="btn" id="loadf">Load a save</button> <button class="btn" data-mute></button>${H.app && H.app.canInstall() ? ' <button class="btn" id="install">Install</button>' : ''}</p>
+        <p class="row" style="margin-top:8px"><button class="btn" id="loadf">Load a save</button> <button class="btn" data-wiki="">Encyclopedia</button> <button class="btn" data-mute></button>${H.app && H.app.canInstall() ? ' <button class="btn" id="install">Install</button>' : ''}</p>
         <div class="opts"><div><label id="l0">Galaxy: ${D.GALAXIES[pick.size].stars} stars</label><div class="seg" role="group" aria-labelledby="l0">${Object.keys(D.GALAXIES).map(k => `<button data-size="${k}" aria-pressed="${pick.size === k}">${D.GALAXIES[k].name}</button>`).join('')}</div></div>
         <div><label id="l1">Rival empires</label><div class="seg" role="group" aria-labelledby="l1">${D.GALAXIES[pick.size].rivals.map(n => `<button data-riv="${n}" aria-pressed="${pick.rivals === n}">${n}</button>`).join('')}</div></div>
         <div><label id="l2">Difficulty: ${DIFFICULTY[pick.diff].desc.toLowerCase()}</label><div class="seg" role="group" aria-labelledby="l2">${Object.keys(DIFFICULTY).map(k => `<button data-diff="${k}" aria-pressed="${pick.diff === k}">${DIFFICULTY[k].name}</button>`).join('')}</div></div>
@@ -145,7 +145,7 @@
     el.scrollTop = top;
     paintSky(); SND.refresh();
     el.onclick = ev => {
-      const b = ev.target.closest('button'); if (!b || 'mute' in b.dataset) return;
+      const b = ev.target.closest('button'); if (!b || 'mute' in b.dataset || 'wiki' in b.dataset) return;
       if (b.dataset.sp) pick.sp = b.dataset.sp; else if (b.dataset.size) { pick.size = b.dataset.size; pick.rivals = D.GALAXIES[pick.size].usual; } else if (b.dataset.riv) pick.rivals = +b.dataset.riv; else if (b.dataset.diff) pick.diff = b.dataset.diff;
       else if (b.id === 'loadf') { loadDialog(); return; }
       else if (b.id === 'tutor') { openTutorial(); return; }
@@ -209,7 +209,7 @@
       <p><b>Talk.</b> Trade first, then treaties. Relations drift with what you do, and betrayal is remembered.</p>
       <p><b>Fight.</b> Before a battle you can take command on a 3D grid with three altitudes. Use asteroids for cover, and strike from behind, where shields count half. Or let it play out automatically.</p>
       <p><b>Win.</b> Conquer everyone, or win two thirds of the vote in the galactic council, which meets every 25 turns once most stars are settled.</p>
-      <div class="row"><button class="btn go" data-close>${first ? 'Take command' : 'Close'}</button>${G.tut ? '' : '<button class="btn" data-tut="open">Play the tutorial</button>'}</div>`);
+      <div class="row"><button class="btn go" data-close>${first ? 'Take command' : 'Close'}</button>${G.tut ? '' : '<button class="btn" data-tut="open">Play the tutorial</button>'}<button class="btn" data-wiki="">Encyclopedia</button></div>`);
   }
 
   // ---------- Tutorial: a practice game with a coach above the map ----------
@@ -260,7 +260,7 @@
   }
   function finishTutorial() {
     const sv = bestSave(), live = sv && !sv.G.over;
-    dialog(`<h2>You know the basics</h2><p>Everything else follows the same pattern: choose something on the map or in a screen, give an order, end the turn. How to play, in the menu, has a short reminder.</p>
+    dialog(`<h2>You know the basics</h2><p>Everything else follows the same pattern: choose something on the map or in a screen, give an order, end the turn. The ? at the top opens the encyclopedia, which explains everything in the game.</p>
       <div class="row">${live ? '<button class="btn go" data-tut="mine">Back to your game</button>' : ''}<button class="btn ${live ? '' : 'go'}" data-tut="new">Start a new game</button><button class="btn" data-tut="keep">Keep playing this one</button></div>`);
   }
   function tutorial(what, b) {
@@ -526,7 +526,7 @@
     if (!known) return head(s.guarded ? 'Something is guarding this star' : 'Unexplored', false) + `<div class="body"><p>${s.guarded ? 'No scout has returned with a clear picture. Old legends speak of a perfect world and the Mootkeeper that guards it.' : `Send any ship here to survey the planet. It is ${E.rangeTo(G, e, s).toFixed(1)} parsecs from your nearest colony.`}</p>${met ? `<p>Claimed by the ${esc(o.name)}.</p>` : ''}${fleetsAt(s)}</div>`;
     const g = E.grade(e, s), can = E.canSettle(e, s), cap = E.maxPop(G, s, e);
     const sub = `${BIOMES[s.biome].name} world${met ? `, ${own ? 'yours' : esc(o.name)}` : ''}`;
-    const extra = `<div class="chips">${chip(g)}<span class="chip">${MINERALS[s.min].name}</span>${s.artifact ? '<span class="chip">Ancient archives, research doubled</span>' : ''}${s.relic && s.owner < 0 ? '<span class="chip">Ruins to study</span>' : ''}</div>`;
+    const extra = `<div class="chips"><button class="chip more" data-wiki="w:${s.biome}">${BIOMES[s.biome].name}</button>${chip(g)}<span class="chip">${MINERALS[s.min].name}</span>${s.artifact ? '<span class="chip">Ancient archives, research doubled</span>' : ''}${s.relic && s.owner < 0 ? '<span class="chip">Ruins to study</span>' : ''}</div>`;
     const t = own && U.threats.find(q => q.star === s.id), tx = t && threatText(t);
     const danger = t ? `<div class="alert" data-col="${s.id}">${SIGN}<span><b>${esc(tx.title)}</b><span>${esc(tx.them)} ${esc(tx.you)}</span>${s.held || (s.auto && s.focus === 'defence') ? '' : '<button class="btn" data-focus="defence">Focus on defence</button>'}</span></div>` : '';
     if (own) return head(sub, true) + `<div class="body">${danger}${extra}${colony(s)}${rallyBtn(s)}${fleetsAt(s)}</div>`;
@@ -651,7 +651,7 @@
   function colonies() {
     const e = me(), own = G.stars.filter(s => s.owner === e.id).sort((a, b) => b.pop - a.pop), up = E.upkeep(G, e);
     const td = (l, v, r) => `<td data-l="${l}" class="${r ? 'r' : ''}">${v}</td>`, manual = own.some(s => !s.auto && !s.held), open = own.some(s => !s.held);
-    return `<div class="head"><h2>${own.length === 1 ? '1 colony' : own.length + ' colonies'}</h2><div class="row"><span>Tax for the treasury</span><div class="seg">${[0, 5, 10, 20].map(t => `<button data-tax="${t}" aria-pressed="${e.tax === t}">${t}%</button>`).join('')}</div></div></div>
+    return `<div class="head"><h2>${own.length === 1 ? '1 colony' : own.length + ' colonies'}</h2><div class="row"><button class="btn" data-wiki="c:ratios">About colonies</button><span>Tax for the treasury</span><div class="seg">${[0, 5, 10, 20].map(t => `<button data-tax="${t}" aria-pressed="${e.tax === t}">${t}%</button>`).join('')}</div></div></div>
       <div class="card"><div class="row"><p class="grow small soft">Auto manage keeps the planet clean, then terraforms, then builds factories until they are full. The rest goes to the focus. Tap a split to see or change the ratios.</p>
       <button class="btn" data-allauto ${manual ? '' : 'disabled'}>Auto manage all</button><button class="btn" data-allheld="${open ? 1 : ''}">${open ? 'Lock all' : 'Unlock all'}</button></div>
       <div class="scroll"><table class="stack cols"><thead><tr><th>World</th><th class="r">People</th><th class="r">Factories</th><th class="r">Output</th><th class="r">Research</th><th>Building</th><th>Split</th><th>Auto manage and focus</th><th>Lock</th></tr></thead>${own.map(s => {
@@ -666,12 +666,12 @@
   function rpNow() { const up = E.upkeep(G, me()); return G.stars.reduce((t, s) => t + (s.owner === G.human ? E.forecast(G, s, up).rp : 0), 0); }
   function research() {
     const e = me(), rp = rpNow(), sci = SPECIES[e.sp].sci; let sum = 0; FIELD_IDS.forEach(f => { if (!e.res[f].done) sum += e.res[f].w; });
-    return `<div class="head"><h2>${n0(rp)} research a turn</h2><button class="btn" data-even>Split evenly</button></div><div class="grid">${FIELD_IDS.map(f => {
+    return `<div class="head"><h2>${n0(rp)} research a turn</h2><div class="row"><button class="btn" data-wiki="tree:cyb">Tech tree</button><button class="btn" data-wiki="c:research">About research</button><button class="btn" data-even>Split evenly</button></div></div><div class="grid">${FIELD_IDS.map(f => {
       const r = e.res[f], t = r.tech ? TECH[r.tech] : null, cost = t ? E.techCost(G, e, t.id) : 0, share = sum && !r.done ? r.w / sum : 0, add = rp * share * sci[f];
       const known = Object.keys(e.known).filter(k => TECH[k].f === f).sort((a, b) => TECH[b].t - TECH[a].t), ch = E.techChoices(e, f);
       const left = t && add > 0 ? Math.ceil(Math.max(0, cost - r.prog) / add) : 0;
       return `<div class="card"><div class="row"><h3 class="grow">${FIELDS[f].name}</h3><span class="chip">Level ${E.fieldLevel(e, f)}${sci[f] !== 1 ? `, ${sci[f] > 1 ? '+' : '−'}${Math.round(Math.abs(sci[f] - 1) * 100)}%` : ''}</span></div>
-        ${t ? `<div><select id="rs${f}" data-tech="${f}" aria-label="${FIELDS[f].name} project" style="width:100%;font-weight:600">${ch.map(id => `<option value="${id}" ${id === t.id ? 'selected' : ''}>${TECH[id].name}</option>`).join('')}</select><p class="small" style="margin-top:6px">${t.desc}</p></div>
+        ${t ? `<div><select id="rs${f}" data-tech="${f}" aria-label="${FIELDS[f].name} project" style="width:100%;font-weight:600">${ch.map(id => `<option value="${id}" ${id === t.id ? 'selected' : ''}>${TECH[id].name}</option>`).join('')}</select><p class="small" style="margin-top:6px">${t.desc}. <button class="wl" data-wiki="tech:${t.id}" aria-label="About ${t.name}">More</button></p></div>
         <div><div class="meter" style="--c:#d64a86;height:10px"><i style="width:${Math.min(100, r.prog / cost * 100)}%"></i></div><p class="small soft num" style="margin-top:4px">${n0(Math.min(r.prog, cost))} of ${n0(cost)}. ${r.prog >= cost ? 'A breakthrough could come any turn, sooner with more funding.' : add > 0 ? `About ${plural(left, 'turn')}, then a rising chance each turn.` : 'Not funded.'}</p></div>`
         : `<p>${ch.length ? 'Choose a project.' : 'Nothing left for your scholars to find here. Rivals may know more.'}</p>${ch.length ? `<button class="btn go" data-choose="${f}">Choose</button>` : ''}`}
         ${r.done ? '' : `<div class="sl" style="--c:#d64a86"><b>Funding</b><input type="range" id="rw${f}" data-rw="${f}" min="0" max="4" step=".1" value="${r.w}" style="--p:${r.w * 25}%" aria-label="${FIELDS[f].name} funding"><span class="num small" id="rp${f}">${Math.round(share * 100)}%</span></div>`}
@@ -683,7 +683,7 @@
     const built = {}; for (const q of G.fleets) if (q.owner === e.id) for (const k in q.ships) built[k] = (built[k] || 0) + q.ships[k];
     const lv = (k, max, name, min) => `<div class="row"><label class="grow" for="d_${k}">${name}</label><select id="d_${k}" data-d="${k}">${Array.from({ length: max - (min || 0) + 1 }, (_, i) => i + (min || 0)).map(i => `<option value="${i}" ${d[k] === i ? 'selected' : ''}>${k === 'armor' ? ARMOR[i].name : k === 'engine' ? `Speed ${i + 1 + (SPECIES[e.sp].m.speed || 0)}` : i ? 'Level ' + i : 'None'}</option>`).join('')}</select></div>`;
     const w = i => { const x = d.w[i] || ['', 0]; return `<div class="row"><select class="grow" id="w${i}" data-w="${i}" aria-label="Weapon ${i + 1}"><option value="">No weapon</option>${f.weapons.map(id => { const q = WEAPONS[id]; return `<option value="${id}" ${x[0] === id ? 'selected' : ''}>${q.name}, ${q.min === q.max ? q.min : q.min + ' to ' + q.max}${q.shots ? ' ×' + q.shots : ''}</option>`; }).join('')}</select><div class="step"><button data-wn="${i},-1" aria-label="Fewer">−</button><output>${x[1]}</output><button data-wn="${i},1" aria-label="More" ${x[0] && x[1] < E.roomFor(e, d, i) ? '' : 'disabled'}>+</button></div><button class="btn" data-fill="${i}" ${x[0] ? '' : 'disabled'}>Fill</button></div>`; };
-    return `<div class="head"><h2>Ship designs</h2><p class="soft">${act.length} of 8 in use</p></div><div class="two">
+    return `<div class="head"><h2>Ship designs</h2><div class="row"><p class="soft">${act.length} of 8 in use</p><button class="btn" data-wiki="ship:design">About ships</button></div></div><div class="two">
       <div class="card"><h3>New design</h3><div class="row">${[['warship', 'Warship'], ['bomber', 'Bomber'], ['missile', 'Missile boat'], ['colony', 'Colony ship'], ['scout', 'Scout']].map(([k, t]) => `<button class="btn" data-auto="${k}">${t}</button>`).join('')}</div>
         <canvas data-ship="${e.sp},${d.hull},${e.color}" width="128" height="72" style="background:var(--deep);border-radius:12px;width:100%;height:150px;object-fit:contain"></canvas>
         <div class="row"><input id="dname" type="text" maxlength="24" value="${esc(d.name)}" aria-label="Name" style="min-height:44px;border:1.5px solid var(--line);border-radius:10px;padding:0 12px;font-weight:700;flex:1"></div>
@@ -743,7 +743,7 @@
   function diplomacy() {
     const e = me(), met = G.empires.filter(o => o !== e && o.alive && e.contact[o.id]);
     if (U.talk != null && G.empires[U.talk].alive) return audience(G.empires[U.talk]);
-    return `<div class="head"><h2>${met.length ? 'Known empires' : 'No contact yet'}</h2></div>${met.length ? `<div class="grid">${met.map(o => `<button class="emp" data-talk="${o.id}"><span class="face">${A.portrait(o.sp)}</span><span><b style="font-size:18px">${esc(o.name)}</b><br><span class="${E.atWar(G, e.id, o.id) ? 'warn' : ''}">${TREATY[E.treaty(G, e.id, o.id)]}</span><br><span class="soft">${AI.mood(e.rel[o.id])}, ${D.PERSONALITIES[o.pers].name.toLowerCase()}</span></span></button>`).join('')}</div>
+    return `<div class="head"><h2>${met.length ? 'Known empires' : 'No contact yet'}</h2><button class="btn" data-wiki="cat:dip">About diplomacy</button></div>${met.length ? `<div class="grid">${met.map(o => `<button class="emp" data-talk="${o.id}"><span class="face">${A.portrait(o.sp)}</span><span><b style="font-size:18px">${esc(o.name)}</b><br><span class="${E.atWar(G, e.id, o.id) ? 'warn' : ''}">${TREATY[E.treaty(G, e.id, o.id)]}</span><br><span class="soft">${AI.mood(e.rel[o.id])}, ${D.PERSONALITIES[o.pers].name.toLowerCase()}</span></span></button>`).join('')}</div>
       ${ranking([e, ...met])}` : '<p>Expand or improve your range to find other empires. You will hear from them as soon as your borders come close.</p>'}`;
   }
   function audience(o) {
@@ -753,7 +753,7 @@
     const opt = l => l.map(id => `<option value="${id}">${TECH[id].name} (${FIELDS[TECH[id].f].name} ${TECH[id].t})</option>`).join('');
     const others = G.empires.filter(x => x.alive && x !== o && o.contact[x.id] && x !== e && e.contact[x.id]);
     if (!U.said) U.said = AI.greeting(G, o, e.id);
-    return `<div class="head"><button class="btn" data-back>Back to all empires</button></div><div class="aud"><div style="display:grid;gap:12px"><div class="big">${A.portrait(o.sp)}</div><div><h3>${esc(SPECIES[o.sp].leader)}</h3><p class="soft">${esc(o.name)}</p></div>
+    return `<div class="head"><button class="btn" data-back>Back to all empires</button><div class="row"><button class="btn" data-wiki="sp:${o.sp}">About the ${esc(spName(o))}</button><button class="btn" data-wiki="cat:dip">About diplomacy</button></div></div><div class="aud"><div style="display:grid;gap:12px"><div class="big">${A.portrait(o.sp)}</div><div><h3>${esc(SPECIES[o.sp].leader)}</h3><p class="soft">${esc(o.name)}</p></div>
         <div><b>${AI.mood(rel)}</b><div class="meter" style="height:10px;--c:${rel < -12 ? '#c22f2f' : rel < 12 ? '#b98b1f' : '#1f8a55'}"><i style="width:${(rel + 100) / 2}%"></i></div></div>
         <p class="small">${TREATY[t]}. ${D.PERSONALITIES[o.pers].name} ${D.OBJECTIVES[o.obj].name.toLowerCase()}.${p.trade ? ` Trade worth ${p.trade}, paying you ${n0(E.tradeIncome(G, e, o.id))} a turn.` : ''}</p>
         ${others.length ? `<p class="small soft">${others.map(x => `${esc(spName(x))}: ${TREATY[E.treaty(G, o.id, x.id)].toLowerCase()}`).join('. ')}.</p>` : ''}</div>
@@ -785,7 +785,7 @@
       if (G.opts.autoTech || ch.length === 1) { r.tech = AI.pickTech(G, e, p.field); done(p); next(); return; }
       chooseTech(p.field, p.got, () => { done(p); next(); });
     } else if (p.kind === 'contact') {
-      fx('hail'); const o = G.empires[p.who]; dialog(talkBox(o, AI.greeting(G, o, e.id)) + `<p>You have met the ${esc(spName(o))}. ${esc(SPECIES[o.sp].blurb)}</p><div class="row"><button class="btn go" data-close>Continue</button><button class="btn" data-visit="${o.id}">Open talks</button></div>`, 0, () => { done(p); next(); });
+      fx('hail'); const o = G.empires[p.who]; dialog(talkBox(o, AI.greeting(G, o, e.id)) + `<p>You have met the ${esc(spName(o))}. ${esc(SPECIES[o.sp].blurb)}</p><div class="row"><button class="btn go" data-close>Continue</button><button class="btn" data-visit="${o.id}">Open talks</button><button class="btn" data-wiki="sp:${o.sp}">About the ${esc(spName(o))}</button></div>`, 0, () => { done(p); next(); });
     } else if (p.kind === 'war') {
       fx('war'); const o = G.empires[p.who]; dialog(talkBox(o, p.text) + `<p><b>The ${esc(o.name)} is now at war with you.</b> Give border worlds the Defence focus, and bring your fleet home.</p><div class="row"><button class="btn go" data-close>Continue</button></div>`, 0, () => { done(p); next(); });
     } else if (p.kind === 'proposal') {
@@ -798,7 +798,7 @@
   }
   function chooseTech(f, got, after) {
     const e = me(), ch = E.techChoices(e, f); if (got) fx('science');
-    dialog(`<div><p class="soft">${FIELDS[f].name}${got ? ` learned ${TECH[got].name}` : ''}</p><h2>Choose the next project</h2></div>${ch.map(id => { const t = TECH[id], who = G.empires.filter(o => o !== e && o.alive && e.contact[o.id] && o.known[id]).map(spName); return `<button class="opt" data-tek="${id}"><b>${t.name}</b><span>${t.desc}</span><span class="small soft num">Level ${t.t}, cost ${n0(E.techCost(G, e, id))}${who.length ? `. Known to the ${who.map(esc).join(' and ')}, so it costs less` : ''}</span></button>`; }).join('')}`, 0, after);
+    dialog(`<div><p class="soft">${FIELDS[f].name}${got ? ` learned ${TECH[got].name}` : ''}</p><h2>Choose the next project</h2></div>${ch.map(id => { const t = TECH[id], who = G.empires.filter(o => o !== e && o.alive && e.contact[o.id] && o.known[id]).map(spName); return `<button class="opt" data-tek="${id}"><b>${t.name}</b><span>${t.desc}</span><span class="small soft num">Level ${t.t}, cost ${n0(E.techCost(G, e, id))}${who.length ? `. Known to the ${who.map(esc).join(' and ')}, so it costs less` : ''}</span></button>`; }).join('')}<div class="row"><button class="btn" data-wiki="tree:${f}">See the tech tree</button></div>`, 0, after);
     $('modal').ontek = id => { e.res[f].tech = id; closeDialog(); };
   }
   function councilDialog(p) {
@@ -843,7 +843,7 @@
     const v = SND.get(), vol = (k, t) => `<label class="vol"><span>${t}</span><input type="range" min="0" max="100" step="5" value="${Math.round(v[k] * 100)}" data-vol="${k}" style="--c:var(--hot);--p:${v[k] * 100}%"></label>`;
     dialog(`<h2>Menu</h2><div class="card" style="background:var(--wash)"><div class="row"><h3 class="grow">Sound</h3><button class="btn" style="background:#fff" data-mute></button></div>${vol('music', 'Music')}${vol('fx', 'Effects')}</div>${sw('retreat', 'Retreat when losing', 'Your fleets withdraw from a hopeless battle.')}${sw('autoBattle', 'Fight battles automatically', 'When off, you choose before each battle: take command, automatic or retreat.')}${sw('skip', 'Skip battle replays', 'Battles still appear in the news, where you can watch them.')}${sw('noReport', 'Skip the warning report', 'Warnings still show on the map, but the turn does not stop for them.')}${sw('autoTech', 'Choose research for me', 'New projects start without asking.')}
       <p class="small soft">${G.tut ? 'This is the practice game. It is kept apart from the game you have saved.' : cloud ? 'The game saves every turn, in this browser and in your private copy online.' : 'The game saves every turn in this browser.'}${G.tut ? '' : ' Save to a file to keep a copy on your device or move the game to another one.'}</p>
-      ${G.tut ? '' : '<div class="row"><button class="btn" data-savefile>Save to a file</button><button class="btn" data-loadfile>Load a save</button><button class="btn" data-tut="open">Tutorial</button></div>'}<div class="row"><button class="btn go" data-close>Back to the game</button><button class="btn" data-help>How to play</button><button class="btn bad" data-new>Leave for the start screen</button></div>`);
+      ${G.tut ? '' : '<div class="row"><button class="btn" data-savefile>Save to a file</button><button class="btn" data-loadfile>Load a save</button><button class="btn" data-tut="open">Tutorial</button></div>'}<div class="row"><button class="btn go" data-close>Back to the game</button><button class="btn" data-help>How to play</button><button class="btn" data-wiki="">Encyclopedia</button><button class="btn bad" data-new>Leave for the start screen</button></div>`);
   }
 
   // ---------- Battle replay ----------
@@ -899,7 +899,7 @@
     const side = (s, t) => `<div class="card" style="background:var(--wash);gap:6px"><h3>${t}</h3>${s.stacks.map(x => `<div class="row"><span class="grow">${x.planet ? 'Missile bases' : esc(x.name)}</span><b>${x.n}</b></div>`).join('')}<div class="row small soft"><span class="grow">Strength</span>${n0(s.stacks.reduce((a, x) => a + E.stackPower(x), 0))}</div></div>`;
     return new Promise(ok => {
       dialog(`<h2>Battle at ${esc(v.star.name)}</h2><p>${mine ? `The ${esc(foe ? spName(foe) : 'Mootkeeper')} attack you.` : foe ? `You attack the ${esc(spName(foe))}.` : 'The Mootkeeper stirs.'}</p><div class="pair" style="grid-template-columns:repeat(2,minmax(0,1fr))">${side(S[mine], 'You')}${side(S[1 - mine], foe ? esc(spName(foe)) : 'The Mootkeeper')}</div>
-        <div class="row"><button class="btn go" data-fight="tac">Take command</button><button class="btn" data-fight="auto">Fight automatically</button>${stay ? '' : '<button class="btn" data-fight="run">Retreat</button>'}</div>`);
+        <div class="row"><button class="btn go" data-fight="tac">Take command</button><button class="btn" data-fight="auto">Fight automatically</button>${stay ? '' : '<button class="btn" data-fight="run">Retreat</button>'}<button class="btn" data-wiki="c:battle">About battles</button></div>`);
       $('modal').onfight = async how => {
         closeDialog();
         if (how === 'run') return ok({ log: [], tac: true, left: mine, winner: 1 - mine });
@@ -956,6 +956,7 @@
       if (!G || U.busy || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
       if (e.key === 'Escape') { if (!$('modal').hidden) { if ($('modal').querySelector('[data-close]')) closeDialog(); } else if (U.mode) { U.mode = null; U.fleet = null; refresh(); } else if (U.screen) go('map'); else { U.sel = null; refresh(); } }
       else if ((e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.metaKey && !e.repeat) endTurn();
+      else if (e.key === '?') H.encyclopedia.open();
       else if ('12345'.includes(e.key) && $('modal').hidden) go(['map', ...NAV.map(n => n[0])][+e.key - 1]);
     });
     if (document.fonts) document.fonts.ready.then(draw);
